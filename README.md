@@ -177,12 +177,24 @@ Other commands:
 | `bbx blackbox status` | ETW session state and files |
 | `bbx run --for-secs 60` | Record in the foreground (testing; no black box unless elevated) |
 | `bbx stop` / `bbx start` | Stop recording (service and both ETW sessions) / start again; elevated. Also in the tray menu, behind a UAC prompt. Tray **Exit…** stops recording and closes the tray icon; both return at the next restart, or from **BlackBox** in the Start menu |
+| `bbx settings` | The Settings window (elevated); also **Settings…** in the tray menu |
+| `bbx autostart [on\|off]` | Show or change whether recording and the tray icon start with Windows; elevated to change |
 | `bbx uninstall [--purge]` | Remove the service and black box (and optionally all data) |
 
 Users can also press **Ctrl+Alt+Shift+B**, or right-click the tray icon >
 **Capture Incident**, the moment something goes wrong.
 
-Optional settings in `C:\ProgramData\BlackBox\config.json` (restart the service after changing):
+### Settings
+
+Right-click the tray icon > **Settings…** (administrator approval) to change
+everything below without editing files: whether BlackBox starts with Windows,
+black-box detail, disk limits (with what's in use now), screenshots, packet
+capture, technician keys, redaction patterns, sampling intervals and the event
+logs recorded. **Save** writes `config.json` and restarts recording for a few
+seconds so the changes take effect; **Restore defaults** keeps the technician
+keys. Upgrading keeps "don't start with Windows" if it was turned off.
+
+The same settings live in `C:\ProgramData\BlackBox\config.json` (restart the service after editing it by hand). The ones most often changed:
 
 | Setting | Default | |
 |---|---|---|

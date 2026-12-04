@@ -41,6 +41,7 @@ const CMD_TOGGLE: usize = 102;
 const CMD_EXIT: usize = 103;
 const CMD_VIEW: usize = 104;
 const CMD_SEND: usize = 105;
+const CMD_SETTINGS: usize = 106;
 /// Posted by the "Send to technician" worker thread when the export ends.
 const WM_EXPORT_DONE: u32 = WM_APP + 2;
 /// Posted when the elevated viewer has said where its page is.
@@ -283,7 +284,7 @@ fn show_menu(hwnd: HWND) {
         let busy = if EXPORTING.load(std::sync::atomic::Ordering::SeqCst) { MF_GRAYED } else { 0 };
         AppendMenuW(menu, MF_STRING | busy, CMD_SEND, wide("Send to technician…").as_ptr());
         AppendMenuW(menu, MF_SEPARATOR, 0, std::ptr::null());
-        // Stopping or starting the service needs an administrator (UAC prompt).
+        // Stopping or starting the service, and Settings, need an administrator (UAC prompt).
         let toggle = match service::running() {
             Some(true) => Some("Stop recording…"),
             Some(false) => Some("Start recording…"),
@@ -291,6 +292,7 @@ fn show_menu(hwnd: HWND) {
         };
         if let Some(t) = toggle {
             AppendMenuW(menu, MF_STRING, CMD_TOGGLE, wide(t).as_ptr());
+            AppendMenuW(menu, MF_STRING, CMD_SETTINGS, wide("Settings…").as_ptr());
         }
         AppendMenuW(menu, MF_SEPARATOR, 0, std::ptr::null());
         AppendMenuW(menu, MF_STRING, CMD_ABOUT, wide("About BlackBox").as_ptr());
@@ -302,6 +304,11 @@ fn show_menu(hwnd: HWND) {
         DestroyMenu(menu);
         match cmd as usize {
             CMD_MARK => mark(),
+            CMD_SETTINGS => {
+                if !service::run_elevated(hwnd, "settings") {
+                    balloon(hwnd, "BlackBox", "Not opened: administrator approval is needed to change settings.");
+                }
+            }
             CMD_TOGGLE => {
                 let verb = if service::running() == Some(true) { "stop" } else { "start" };
                 if !service::run_elevated(hwnd, verb) {

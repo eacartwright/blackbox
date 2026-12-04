@@ -104,6 +104,7 @@ All user-facing text of the tray agent is in `crates/bbx-agent/src/main.rs`:
 | "Exit…" confirmation and "still running" notification | `exit()` |
 | "Send to technician…" confirmation and saved / not saved notifications | `send_to_technician()`, `export_done()` |
 | "View recordings…" refusal notification | `show_menu()`: `CMD_VIEW` |
+| Settings window: labels, units, ranges, tabs, notes | `crates/bbx/src/settings.rs`: `FIELDS` and `TABS` |
 | Notification after "It just happened" | `mark()`: `balloon(a.hwnd, "<title>", "<text>")` (title max 63, text max 255 characters) |
 | The hotkey (Ctrl+Alt+Shift+B) | `main()`: `RegisterHotKey(...)`; update the tooltip and menu text to match |
 

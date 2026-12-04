@@ -59,6 +59,11 @@ pub fn status() -> Result<()> {
     println!("BlackBox {}", bbx_core::VERSION);
     let svc = service_state();
     println!("  Service:        {svc}");
+    match crate::install::autostart_enabled() {
+        Some(true) => println!("  Start with Windows: yes"),
+        Some(false) => println!("  Start with Windows: no (`bbx autostart on` to change)"),
+        None => {}
+    }
     if !svc.starts_with("Running") {
         if let Some((ft, msg)) = crate::service::last_reported_error() {
             println!("                  last startup error ({}): {msg}", fmt_local(ft));
@@ -120,6 +125,10 @@ pub fn status() -> Result<()> {
     let incidents = std::fs::read_dir(paths.incidents()).map(|d| d.count()).unwrap_or(0);
     println!("  Incidents:      {incidents} saved in {}", paths.incidents().display());
     Ok(())
+}
+
+pub fn service_running() -> bool {
+    service_state().starts_with("Running") || service_state().starts_with("StartPending")
 }
 
 fn service_state() -> String {

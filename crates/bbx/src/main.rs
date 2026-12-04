@@ -12,6 +12,7 @@ mod ingest;
 mod install;
 mod report;
 mod service;
+mod settings;
 mod suspects;
 mod viewer;
 
@@ -47,6 +48,14 @@ enum Cmd {
     Stop,
     /// Start recording again. Run elevated.
     Start,
+    /// Show or change whether BlackBox starts with Windows (the service and
+    /// the tray icon). Changing it needs an elevated prompt.
+    Autostart {
+        #[arg(value_parser = ["on", "off"])]
+        state: Option<String>,
+    },
+    /// Open the Settings window. Run elevated (the tray's Settings… does).
+    Settings,
     /// Stop and remove the service and the black-box session. Run elevated.
     Uninstall {
         /// Also delete all recorded data.
@@ -300,6 +309,8 @@ fn main() {
         Cmd::Uninstall { purge } => install::uninstall(purge),
         Cmd::Stop => install::stop_recording(),
         Cmd::Start => install::start_recording(),
+        Cmd::Settings => settings::run(),
+        Cmd::Autostart { state } => install::autostart(state.map(|s| s == "on")),
         Cmd::Status => cli::status(),
         Cmd::Run { verbose, for_secs } => cli::run_console(verbose, for_secs),
         Cmd::Around { time, minutes, after } => cli::around(&time, minutes, after),

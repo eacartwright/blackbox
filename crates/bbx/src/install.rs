@@ -40,7 +40,7 @@ pub fn is_elevated() -> bool {
     }
 }
 
-fn require_admin() -> Result<()> {
+pub fn require_admin() -> Result<()> {
     if !is_elevated() {
         bail!("this command must be run from an elevated (Administrator) prompt");
     }
@@ -155,8 +155,13 @@ pub fn install(opts: InstallOptions) -> Result<()> {
 
     // Stop an existing instance so its exe can be replaced.
     let existing = mgr
-        .open_service(SERVICE_NAME, ServiceAccess::QUERY_STATUS | ServiceAccess::STOP | ServiceAccess::CHANGE_CONFIG | ServiceAccess::START)
+        .open_service(SERVICE_NAME, ServiceAccess::QUERY_STATUS | ServiceAccess::QUERY_CONFIG | ServiceAccess::STOP | ServiceAccess::CHANGE_CONFIG | ServiceAccess::START)
         .ok();
+    // An upgrade keeps "don't start with Windows" if it was turned off.
+    let autostart = existing
+        .as_ref()
+        .and_then(|s| s.query_config().ok())
+        .map_or(true, |c| c.start_type != ServiceStartType::OnDemand);
     if let Some(svc) = &existing {
         if svc.query_status()?.current_state != ServiceState::Stopped {
             println!("Stopping the running BlackBox service...");
@@ -239,7 +244,7 @@ pub fn install(opts: InstallOptions) -> Result<()> {
         name: OsString::from(SERVICE_NAME),
         display_name: OsString::from(DISPLAY_NAME),
         service_type: ServiceType::OWN_PROCESS,
-        start_type: ServiceStartType::AutoStart,
+        start_type: if autostart { ServiceStartType::AutoStart } else { ServiceStartType::OnDemand },
         error_control: ServiceErrorControl::Normal,
         executable_path: exe_dst.clone(),
         launch_arguments: vec![OsString::from("service")],
@@ -266,7 +271,8 @@ pub fn install(opts: InstallOptions) -> Result<()> {
         ]),
     })?;
     svc.set_failure_actions_on_non_crash_failures(true)?;
-    println!("Service '{SERVICE_NAME}' registered (automatic start, restarts on failure)");
+    let when = if autostart { "starts with Windows" } else { "does not start with Windows; `bbx autostart on` to change" };
+    println!("Service '{SERVICE_NAME}' registered ({when}, restarts on failure)");
 
     // 5. Make Windows record more.
     if opts.system_changes {
@@ -277,8 +283,7 @@ pub fn install(opts: InstallOptions) -> Result<()> {
 
     // 6. User-session agent at every sign-in, and now for this user.
     if have_agent {
-        let cmd = format!("\"{}\"", agent_dst.display());
-        if run("reg", &["add", RUN_KEY, "/v", "BlackBoxAgent", "/t", "REG_SZ", "/d", &cmd, "/f"]) {
+        if autostart && set_agent_at_signin(true) {
             println!("Tray agent will start at every user sign-in");
         }
         // Launch through Explorer so it runs unelevated as the signed-in user.
@@ -342,7 +347,8 @@ pub fn stop_recording() -> Result<()> {
     }
     blackbox::stop()?;
     bbx_collect::etwlive::stop_session(bbx_collect::etwlive::LIVE_SESSION);
-    println!("BlackBox stopped recording. Start it again with `bbx start` (it also starts at the next boot).");
+    let next_boot = if autostart_enabled() == Some(true) { " (it also starts at the next boot)" } else { "" };
+    println!("BlackBox stopped recording. Start it again with `bbx start`{next_boot}.");
     Ok(())
 }
 
@@ -357,6 +363,62 @@ pub fn start_recording() -> Result<()> {
         }
     }
     println!("BlackBox is recording.");
+    Ok(())
+}
+
+fn set_agent_at_signin(on: bool) -> bool {
+    if on {
+        let cmd = format!("\"{}\"", install_dir().join("bbx-agent.exe").display());
+        run("reg", &["add", RUN_KEY, "/v", "BlackBoxAgent", "/t", "REG_SZ", "/d", &cmd, "/f"])
+    } else {
+        // Already absent counts as done.
+        let present = Command::new("reg").args(["query", RUN_KEY, "/v", "BlackBoxAgent"]).output().is_ok_and(|o| o.status.success());
+        !present || run("reg", &["delete", RUN_KEY, "/v", "BlackBoxAgent", "/f"])
+    }
+}
+
+/// Some(true) if the service starts with Windows, Some(false) if it only
+/// starts when asked, None if it isn't installed.
+pub fn autostart_enabled() -> Option<bool> {
+    let mgr = ServiceManager::local_computer(None::<&str>, ServiceManagerAccess::CONNECT).ok()?;
+    let svc = mgr.open_service(SERVICE_NAME, ServiceAccess::QUERY_CONFIG).ok()?;
+    Some(svc.query_config().ok()?.start_type == ServiceStartType::AutoStart)
+}
+
+/// `bbx autostart [on|off]`: whether the service and tray icon start with
+/// Windows. Doesn't start or stop recording now.
+pub fn autostart(want: Option<bool>) -> Result<()> {
+    let Some(on) = want else {
+        match autostart_enabled() {
+            Some(true) => println!("BlackBox starts with Windows."),
+            Some(false) => println!("BlackBox does not start with Windows (turn it on with `bbx autostart on`)."),
+            None => bail!("BlackBox is not installed"),
+        }
+        return Ok(());
+    };
+    apply_autostart(on)?;
+    if on {
+        println!("BlackBox will start with Windows.");
+    } else {
+        println!(
+            "BlackBox will no longer start with Windows. Recording carries on until you stop it or restart;
+             start it again any time from the BlackBox shortcut in the Start menu or with `bbx start`."
+        );
+    }
+    Ok(())
+}
+
+/// Make the service and tray icon start with Windows, or not. Run elevated.
+pub fn apply_autostart(on: bool) -> Result<()> {
+    require_admin()?;
+    let mgr = ServiceManager::local_computer(None::<&str>, ServiceManagerAccess::CONNECT)?;
+    mgr.open_service(SERVICE_NAME, ServiceAccess::QUERY_CONFIG).context("BlackBox is not installed")?;
+    if !run("sc.exe", &["config", SERVICE_NAME, "start=", if on { "auto" } else { "demand" }]) {
+        bail!("could not change the service's start type");
+    }
+    if !set_agent_at_signin(on) {
+        bail!("could not change whether the tray icon starts at sign-in");
+    }
     Ok(())
 }
 

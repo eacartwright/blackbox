@@ -18,6 +18,10 @@ pub struct Outbox {
 }
 
 const FLUSH_EVERY: Duration = Duration::from_secs(10);
+/// The service empties triggers\ every 2 s. If it holds this many files the
+/// service isn't running, so stop adding to it: events wait in memory (itself
+/// capped) and go out once the service is back.
+const MAX_DROP_FILES: usize = 1000;
 
 impl Outbox {
     pub fn new(dir: PathBuf, session: u32, user: String) -> Self {
@@ -49,10 +53,15 @@ impl Outbox {
         }
     }
 
+    /// True when the drop box already holds `MAX_DROP_FILES` files.
+    fn drop_box_full(&self) -> bool {
+        std::fs::read_dir(&self.dir).map(|rd| rd.take(MAX_DROP_FILES).count() >= MAX_DROP_FILES).unwrap_or(false)
+    }
+
     pub fn flush(&mut self) {
         self.last_flush = Instant::now();
         self.urgent = false;
-        if self.pending.is_empty() {
+        if self.pending.is_empty() || self.drop_box_full() {
             return;
         }
         let path = self.dir.join(format!("{UA_PREFIX}{}-{}.jsonl", self.session, now_ft()));
@@ -76,6 +85,9 @@ impl Outbox {
     }
 
     pub fn write_shots(&self, tag: &str, ring: &Ring) {
+        if self.drop_box_full() {
+            return;
+        }
         for (ft, png) in ring.frames() {
             let _ = std::fs::write(self.dir.join(shot_name(tag, *ft)), png);
         }
