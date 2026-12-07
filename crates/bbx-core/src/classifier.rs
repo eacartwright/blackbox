@@ -206,7 +206,7 @@ pub fn classify(input: &ClassifierInput) -> Verdict {
             v.kind = VerdictKind::CollectorCrashed;
             v.confidence = Confidence::High;
             v.summary = "The Blackbox service ended unexpectedly while Windows kept running \
-                         (crash or killed). If the black box was running, it kept recording through the gap."
+                         (crash or killed). If the detailed trace was running, it kept recording through the gap."
                 .into();
         }
         return v;

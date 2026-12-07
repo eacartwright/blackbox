@@ -7,7 +7,7 @@ use std::path::Path;
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Config {
-    /// "standard" or "deep" (black-box ETW detail level).
+    /// "standard" or "deep" (trace ETW detail level).
     pub profile: String,
 
     pub heartbeat_ms: u64,
@@ -32,7 +32,7 @@ pub struct Config {
     pub blackbox_buffer_kb: u32,
 
     pub incidents_max_mb: u64,
-    /// Minutes of black box before / after a trigger to keep with an incident.
+    /// Minutes of detailed trace before / after a trigger to keep with an incident.
     pub incident_before_min: u64,
     pub incident_after_s: u64,
 

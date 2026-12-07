@@ -372,7 +372,7 @@ impl<'a> LiveState<'a> {
     fn image(&mut self, r: &EVENT_RECORD) {
         let Some(d) = self.dec.decode(r, &["ImageBase", "ImageSize", "ProcessId", "FileName"]) else { return };
         if d.u64("ProcessId") != 0 {
-            return; // DLLs: the black box has them
+            return; // DLLs: the detailed trace has them
         }
         self.decoded += 1;
         self.ctx.emit_at(

@@ -30,7 +30,7 @@ struct Args {
 enum Cmd {
     /// Install (or update) and start the Blackbox service. Run elevated.
     Install {
-        /// Black-box detail: "standard" (default) or "deep".
+        /// Trace detail: "standard" (default) or "deep".
         #[arg(long)]
         profile: Option<String>,
         /// Don't change event log sizes, crash-dump or CrashOnCtrlScroll settings.
@@ -54,7 +54,7 @@ enum Cmd {
         #[arg(value_parser = ["on", "off"])]
         state: Option<String>,
     },
-    /// Delete everything recorded so far (journal, black box, incidents) and
+    /// Delete everything recorded so far (journal, detailed trace, incidents) and
     /// keep recording from now on. Settings are kept. Run elevated.
     Clear {
         /// Don't ask for confirmation.
@@ -63,7 +63,7 @@ enum Cmd {
     },
     /// Open the Settings window. Run elevated (the tray's Settings… does).
     Settings,
-    /// Stop and remove the service and the black-box session. Run elevated.
+    /// Stop and remove the service and the trace session. Run elevated.
     Uninstall {
         /// Also delete all recorded data.
         #[arg(long)]
@@ -109,7 +109,7 @@ enum Cmd {
         #[arg(long)]
         json: bool,
     },
-    /// Mark "it just happened": saves the black-box window with a note.
+    /// Mark "it just happened": saves the trace window with a note.
     Mark {
         /// What the user saw.
         note: Vec<String>,
@@ -137,7 +137,7 @@ enum Cmd {
         /// Output .zip path.
         #[arg(short, long)]
         out: Option<std::path::PathBuf>,
-        /// Leave out black-box .etl files (much smaller).
+        /// Leave out trace .etl files (much smaller).
         #[arg(long)]
         no_etl: bool,
         /// Encrypt to this age public key (repeatable). Defaults to
@@ -168,7 +168,7 @@ enum Cmd {
         #[command(subcommand)]
         what: DiagCmd,
     },
-    /// Open the viewer: timeline playback, suspects, black-box drill-down
+    /// Open the viewer: timeline playback, suspects, trace drill-down
     /// and Claude analysis, in the browser.
     View {
         #[command(flatten)]
@@ -217,7 +217,8 @@ enum Cmd {
         #[arg(short, long)]
         out: Option<std::path::PathBuf>,
     },
-    /// Black-box ETW session control.
+    /// Detailed trace (ETW session) control. Was `bbx blackbox`, still accepted.
+    #[command(name = "trace", alias = "blackbox")]
     Blackbox {
         #[command(subcommand)]
         action: BlackboxCmd,

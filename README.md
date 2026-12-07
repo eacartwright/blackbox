@@ -8,7 +8,7 @@ down.
 - **Always recording, small fixed budget.** About 0.1% CPU and ~12 MB of
   private memory, with hard disk caps per tier.
 - **Survives what it's investigating.** A crash-safe journal loses at most
-  ~1 second on a power cut. The ETW black box keeps recording even if the
+  ~1 second on a power cut. The detailed trace keeps recording even if the
   service dies.
 - **Says how the last boot ended:** clean shutdown, bugcheck, hang then forced
   off, forced off while Windows was still alive (the "black screen" case),
@@ -32,7 +32,7 @@ What's left to do, known issues and where things live (including the tray icon t
 | In each user session (tray agent) | hung windows, desktop stalls, **display turning off**, lock/unlock, foreground app, idle/active, Explorer restarts; optional screenshot ring kept only for incidents |
 | Hourly | disk health: NVMe/SATA SMART, temperature, wear, media errors, the drive's own unsafe-shutdown count |
 | On change | AC / battery state |
-| Black box | kernel ETW: process, thread, image load, disk and file I/O, TCP/IP, hard faults, plus power transitions, Kernel-PnP, StorPort, DNS-Client, in rolling `.etl` files (open them with Windows Performance Analyzer); the **deep** profile adds registry, context switches, DPCs, interrupts and CPU sampling |
+| Detailed trace | kernel ETW: process, thread, image load, disk and file I/O, TCP/IP, hard faults, plus power transitions, Kernel-PnP, StorPort, DNS-Client, in rolling `.etl` files (open them with Windows Performance Analyzer); the **deep** profile adds registry, context switches, DPCs, interrupts and CPU sampling |
 
 ## Build
 
@@ -118,7 +118,7 @@ because the recordings are readable only by administrators):
 - **Send to technician…** saves the newest incident from the last 24 hours (or
   else the last 30 minutes) to the user's Desktop as `Blackbox-<PC>-<time>.zip.age`,
   encrypted for the technician key set during setup, and shows it in Explorer.
-  The user emails it or shares it from there. With black-box files included it's
+  The user emails it or shares it from there. With trace files included it's
   typically tens of MB.
 
 **On the technician's PC** (setup type **Technician tools only**):
@@ -131,7 +131,7 @@ because the recordings are readable only by administrators):
 
 That opens the viewer in your browser. For reading room, drag the bar under
 the chart, press **C** for a compact strip of event markers, or **S** to hide
-the suspects; **←/→** step the playhead 5 seconds (**Shift** for 1 minute). It has the timeline with playback, ranked suspects, black-box drill-down and screenshots. Its **Claude analysis** tab explains what happened once it has an Anthropic API
+the suspects; **←/→** step the playhead 5 seconds (**Shift** for 1 minute). It has the timeline with playback, ranked suspects, trace drill-down and screenshots. Its **Claude analysis** tab explains what happened once it has an Anthropic API
 key: put the key (from console.anthropic.com) on one line in
 `%APPDATA%\Blackbox\anthropic.key`, next to the technician key, or set
 `ANTHROPIC_API_KEY`, which takes precedence. The same analysis from the command line:
@@ -160,27 +160,27 @@ Other commands:
 
 | Command | What it does |
 |---|---|
-| `bbx status` | Is it healthy? Service, black box, journal, last heartbeat, last verdict |
+| `bbx status` | Is it healthy? Service, detailed trace, journal, last heartbeat, last verdict |
 | `bbx around <time> [-m 10] [-a 2]` | Vitals, worst disk moment, top processes, memory and pool growth, timeline |
 | `bbx last-shutdown` | How the previous boot ended, with the evidence behind it |
 | `bbx dump --from 16:20 --to 16:35 -t EventLog,Device` | Raw records (`--json` for JSON lines) |
 | `bbx mark "screen went black"` | Users can run this right after it happens; opens an incident with the note |
 | `bbx incidents` | List saved incidents (manual marks and automatic detections) |
-| `bbx export --incident <id>` | One .zip with records, report, event logs, black-box files and dumps (`--latest`, `--around 16:30`, `--from/--to`, `--no-etl`, `-o <file>`) |
+| `bbx export --incident <id>` | One .zip with records, report, event logs, trace files and dumps (`--latest`, `--around 16:30`, `--from/--to`, `--no-etl`, `-o <file>`) |
 | `bbx diag live` | Elevated: run the live ETW decoder for 15 s and show what it captured |
-| `bbx view [bundle] [-i key]` | Viewer: charts, event lanes, playback, suspects, moment details, black-box rows, screenshots, Claude analysis. No bundle: asks for one. `--local --around 16:30` reads this machine (with the incident and range picker); `--idle-exit <secs>` quits once the page is closed |
+| `bbx view [bundle] [-i key]` | Viewer: charts, event lanes, playback, suspects, moment details, trace rows, screenshots, Claude analysis. No bundle: asks for one. `--local --around 16:30` reads this machine (with the incident and range picker); `--idle-exit <secs>` quits once the page is closed |
 | `bbx suspects <bundle>` | Rule-based ranked causes with evidence |
 | `bbx digest <bundle> [-o file]` | The text that `analyze` would send, to review first |
 | `bbx analyze <bundle> [-q question]` | Ask Claude (`claude-opus-5-5`) what happened; needs the API key in `%APPDATA%\Blackbox\anthropic.key` or `ANTHROPIC_API_KEY` |
 | `bbx keygen` | Create the technician key in `%APPDATA%\Blackbox` (or show its public key if it exists); the `age1...` public key goes in the client setup or `config.json` `export_recipients` |
 | `bbx decrypt <bundle.age> [-i key]` | Decrypt a bundle to a plain .zip |
-| `bbx blackbox status` | ETW session state and files |
-| `bbx run --for-secs 60` | Record in the foreground (testing; no black box unless elevated) |
+| `bbx trace status` | ETW session state and files |
+| `bbx run --for-secs 60` | Record in the foreground (testing; no detailed trace unless elevated) |
 | `bbx stop` / `bbx start` | Stop recording (service and both ETW sessions) / start again; elevated. Also in the tray menu, behind a UAC prompt. Tray **Exit…** stops recording and closes the tray icon; both return at the next restart, or from **Blackbox** in the Start menu |
 | `bbx settings` | The Settings window (elevated); also **Settings…** in the tray menu |
 | `bbx autostart [on\|off]` | Show or change whether recording and the tray icon start with Windows; elevated to change |
-| `bbx clear [--yes]` | Delete everything recorded so far (journal, black box, incidents) and keep recording; settings kept; elevated. Also **Delete recordings now…** in Settings > Storage |
-| `bbx uninstall [--purge]` | Remove the service and black box (and optionally all data) |
+| `bbx clear [--yes]` | Delete everything recorded so far (journal, detailed trace, incidents) and keep recording; settings kept; elevated. Also **Delete recordings now…** in Settings > Storage |
+| `bbx uninstall [--purge]` | Remove the service and detailed trace (and optionally all data) |
 
 Users can also press **Ctrl+Alt+Shift+B**, or right-click the tray icon >
 **Capture Incident**, the moment something goes wrong.
@@ -189,7 +189,7 @@ Users can also press **Ctrl+Alt+Shift+B**, or right-click the tray icon >
 
 Right-click the tray icon > **Settings…** (administrator approval) to change
 everything below without editing files: whether Blackbox starts with Windows,
-black-box detail, disk limits (with what's in use now), screenshots, packet
+trace detail, disk limits (with what's in use now), screenshots, packet
 capture, technician keys, redaction patterns, sampling intervals and the event
 logs recorded. **Save** writes `config.json` and restarts recording for a few
 seconds so the changes take effect; **Restore defaults** keeps the technician
@@ -208,7 +208,7 @@ The same settings live in `C:\ProgramData\Blackbox\config.json` (restart the ser
 | `screenshots` | `false` | Keep a 2-minute ring of grayscale screenshots in the agent's memory; saved only with incidents |
 | `packet_capture` | `false` | pktmon header capture ring (256 MB), saved as `.pcapng` with incidents |
 | `export_recipients` | `[]` | age public keys; bundles are then always encrypted |
-| `profile` | `standard` | `deep` adds registry, context switches, DPCs, interrupts and CPU sampling to the black box (several times the volume) |
+| `profile` | `standard` | `deep` adds registry, context switches, DPCs, interrupts and CPU sampling to the detailed trace (several times the volume) |
 
 For a total freeze where nothing responds, once CrashOnCtrlScroll is enabled
 (it takes effect after the next reboot), hold **Right Ctrl** and press **Scroll
@@ -219,7 +219,7 @@ contains the in-memory ETW buffers.
 
 All four phases are built and tested: 1 (foundation), 2 (live ETW,
 detectors, incidents, export), 3 (tray agent, disk and power health, packet
-ring, encrypted bundles) and 4 (viewer, suspects, black-box drill-down,
+ring, encrypted bundles) and 4 (viewer, suspects, trace drill-down,
 Claude analysis).
 
 Incidents open automatically for sustained CPU / memory / disk trouble,

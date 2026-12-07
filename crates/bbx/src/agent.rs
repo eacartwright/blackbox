@@ -290,7 +290,7 @@ fn classify_previous(ctx: &Ctx, prev: Option<RunState>, boot: &bootinfo::BootInf
     if let Ok(b) = serde_json::to_vec_pretty(&v) {
         write_atomic(&ctx.paths.state().join(LAST_VERDICT_FILE), &b).ok();
     }
-    // An unplanned end: keep the black box from just before it, now, before
+    // An unplanned end: keep the detailed trace from just before it, now, before
     // pruning can reach it.
     use bbx_core::classifier::VerdictKind as K;
     if matches!(

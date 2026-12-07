@@ -1,4 +1,4 @@
-//! Offline black-box reader: replays .etl files and returns Procmon-style
+//! Offline trace reader: replays .etl files and returns Procmon-style
 //! rows (time, process, operation, path, detail) for a time window. Works
 //! on any Windows machine without admin rights: the technician's viewer
 //! uses it to drill into the seconds around an incident.
@@ -340,10 +340,10 @@ unsafe extern "system" fn on_event(rec: *mut EVENT_RECORD) {
 /// Read rows from `files` (merged in time order by ETW) for the query window.
 pub fn read(files: &[PathBuf], q: Query) -> Result<(Vec<EtlRow>, EtlStats)> {
     if files.is_empty() {
-        return Err(anyhow!("no black-box files cover this time"));
+        return Err(anyhow!("no trace files cover this time"));
     }
     if files.len() > 63 {
-        return Err(anyhow!("too many black-box files for one read ({}); narrow the window", files.len()));
+        return Err(anyhow!("too many trace files for one read ({}); narrow the window", files.len()));
     }
     let filter = q.filter.as_ref().map(|f| f.to_lowercase()).filter(|f| !f.is_empty());
     let mut st = Box::new(State {
@@ -373,7 +373,7 @@ pub fn read(files: &[PathBuf], q: Query) -> Result<(Vec<EtlRow>, EtlStats)> {
         }
     }
     if handles.is_empty() {
-        return Err(anyhow!("could not open any black-box file: {}", std::io::Error::last_os_error()));
+        return Err(anyhow!("could not open any trace file: {}", std::io::Error::last_os_error()));
     }
     // Stop at the end of the window (FILETIME).
     let end = st.q.to_ft;

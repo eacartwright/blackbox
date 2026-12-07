@@ -1,4 +1,4 @@
-//! A dataset: every record for a time window, plus the black-box files,
+//! A dataset: every record for a time window, plus the trace files,
 //! screenshots, verdict and incident that go with it, loaded into memory
 //! from an export bundle (.zip or encrypted .zip.age) or straight from the
 //! local journal. The report, suspects, digest and viewer all work on this.
@@ -154,7 +154,7 @@ impl Dataset {
             }
         }
 
-        // Extract black-box files and screenshots.
+        // Extract trace files and screenshots.
         let names: Vec<String> = z.file_names().map(String::from).collect();
         for name in names {
             let lower = name.to_ascii_lowercase();

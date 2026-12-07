@@ -22,8 +22,8 @@ list for the next session.
   opens in Wireshark.
 - [ ] **SATA SMART on real hardware.** NOSTROMO has only NVMe drives, so the
   ATA attribute parser is covered only by a unit test with made-up data.
-- [ ] **Black-box drill-down on a real bundle.** Export an incident *with*
-  `.etl` files (omit `--no-etl`), open it in `bbx view`, and use the Black box
+- [ ] **Trace drill-down on a real bundle.** Export an incident *with*
+  `.etl` files (omit `--no-etl`), open it in `bbx view`, and use the Detailed trace
   tab. Check that file and registry paths resolve and that registry value
   names look right; the kernel event layouts were inferred, not observed.
 
@@ -44,13 +44,13 @@ list for the next session.
   minutes old trigger detectors (`detect::match_event`). On a first install
   that can open incidents for things that happened just before recording.
   Consider ignoring events older than the service's start time.
-- **Recording gap while the service is down.** Only the kernel black box
+- **Recording gap while the service is down.** Only the detailed trace
   keeps running. A watchdog task (Task Scheduler) that alerts when the
   service is stopped would make outages visible sooner.
 - **Localisation.** `takeown /D Y` in the installer's fallback assumes an
   English "Y". Replace the `icacls`/`takeown` calls with Win32 ACL code (there
   is already `set_exact_dacl`) to remove locale and parsing issues entirely.
-- **Viewer black-box window** is limited to 5 minutes and 20,000 rows per
+- **Viewer trace window** is limited to 5 minutes and 20,000 rows per
   load. Fine for drill-down, but no "search the whole trace" yet.
 - **Temperatures:** CPU and GPU sensors beyond ACPI thermal zones aren't
   collected (they need vendor libraries or a kernel driver).
@@ -83,7 +83,7 @@ list for the next session.
 | Area | Code |
 |---|---|
 | Journal format, record types, classifier, config | `crates/bbx-core/src/` |
-| Collectors (samplers, event log, ETW black box and live, hardware, pktmon) | `crates/bbx-collect/src/` |
+| Collectors (samplers, event log, ETW detailed trace and live, hardware, pktmon) | `crates/bbx-collect/src/` |
 | Detector rules | `crates/bbx-collect/src/detect.rs` |
 | Service, installer, CLI, incidents, export, ingest | `crates/bbx/src/` |
 | Viewer server and page | `crates/bbx/src/viewer.rs`, `crates/bbx/src/web/index.html` |
@@ -99,7 +99,7 @@ All user-facing text of the tray agent is in `crates/bbx-agent/src/main.rs`:
 | Hover tooltip (max 127 characters) | `add_tray()`: `copy_into(&mut nid.szTip, "...")` |
 | Right-click menu items | `show_menu()`: the `AppendMenuW(...)` calls |
 | Tooltip when recording / stopped | `TIP_RECORDING`, `TIP_STOPPED` constants |
-| "Needs a restart" tooltip and notification (black box stuck) | `TIP_NEEDS_RESTART`; `on_tick()`: the `balloon(...)` after `read_health` |
+| "Needs a restart" tooltip and notification (detailed trace stuck) | `TIP_NEEDS_RESTART`; `on_tick()`: the `balloon(...)` after `read_health` |
 | "Recording stopped / started" notifications | `on_tick()`: the `balloon(...)` after the service-state check |
 | "About Blackbox" dialog | `show_menu()`: the `MessageBoxW(...)` text and title |
 | "Exit…" confirmation and "still running" notification | `exit()` |

@@ -227,7 +227,7 @@ pub fn analyze(ds: &Dataset) -> Vec<Suspect> {
                 65 + near(ds, *ft),
                 "cpu",
                 format!("Driver interrupt/DPC load {:.0}%", p.cpu.dpc_pct + p.cpu.intr_pct),
-                "A driver spent a large share of CPU in interrupts/DPCs: causes stutter, audio dropouts, freezes. The black box (deep profile) shows which driver.",
+                "A driver spent a large share of CPU in interrupts/DPCs: causes stutter, audio dropouts, freezes. The detailed trace (deep profile) shows which driver.",
                 Some(*ft),
                 vec![],
             ));

@@ -5,7 +5,7 @@
 //! An incident folder holds:
 //!   incident.json            what/when/why
 //!   summary.txt              the `bbx around` report for the moment
-//!   blackbox\*.etl           hard links to the black-box window (survive pruning)
+//!   blackbox\*.etl           hard links to the trace window (survive pruning)
 //!   eventlogs\*.evtx         System and Application for the window
 
 use crate::report;
@@ -113,8 +113,8 @@ fn gather(ctx: &Ctx, inc: &rec::Incident, folder: &Path) {
     }
     let mut notes = Vec::new();
     match blackbox::link_window(&ctx.paths.blackbox(), &folder.join("blackbox"), inc.from_ft, to) {
-        Ok(n) => notes.push(format!("{n} black-box files")),
-        Err(e) => notes.push(format!("black box: {e:#}")),
+        Ok(n) => notes.push(format!("{n} trace files")),
+        Err(e) => notes.push(format!("detailed trace: {e:#}")),
     }
     let ev = folder.join("eventlogs");
     std::fs::create_dir_all(&ev).ok();

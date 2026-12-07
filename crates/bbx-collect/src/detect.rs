@@ -1,5 +1,5 @@
 //! Detectors: decide when something is worth an incident (which keeps the
-//! black-box window and an event log export). Pure logic, unit-tested; the
+//! trace window and an event log export). Pure logic, unit-tested; the
 //! incident manager applies cooldowns and rate limits.
 
 use bbx_core::records::{Device, EventLog, Vitals};

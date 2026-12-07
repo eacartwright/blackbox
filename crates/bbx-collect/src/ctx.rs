@@ -57,7 +57,7 @@ pub struct IncidentRequest {
     pub reason: String,
     /// When it happened (FILETIME).
     pub at_ft: i64,
-    /// Explicit black-box window to keep (e.g. before an unexpected reboot);
+    /// Explicit trace window to keep (e.g. before an unexpected reboot);
     /// default is the configured minutes before `at_ft` until now.
     pub window: Option<(i64, i64)>,
 }

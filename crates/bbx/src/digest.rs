@@ -21,7 +21,7 @@ pub fn build(ds: &Dataset, suspects: &[Suspect]) -> String {
     if let Some(i) = &ds.incident {
         let _ = writeln!(o, "- Incident: {} [{}] — {}", i.id, i.kind, i.reason);
     }
-    let _ = writeln!(o, "- Black-box (kernel trace) files available for drill-down: {}", ds.etl_files.len());
+    let _ = writeln!(o, "- Detailed-trace (kernel ETW) files available for drill-down: {}", ds.etl_files.len());
     let _ = writeln!(o, "- Screenshots available: {}", ds.screens.len());
 
     let notes: Vec<String> = ds

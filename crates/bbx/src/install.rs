@@ -366,7 +366,7 @@ fn apply_system_changes() {
 }
 
 /// Deliberate stop: the service and both ETW sessions. (A crashed service
-/// leaves the black box running on purpose; a requested stop must not, or
+/// leaves the detailed trace running on purpose; a requested stop must not, or
 /// nothing would prune its files.)
 pub fn stop_recording() -> Result<()> {
     require_admin()?;
@@ -517,7 +517,7 @@ pub fn uninstall(purge: bool) -> Result<()> {
     run("reg", &["delete", RUN_KEY, "/v", "BlackboxAgent", "/f"]);
     run("taskkill", &["/IM", "bbx-agent.exe", "/F"]);
     println!("Tray agent removed");
-    println!("Black-box and live ETW sessions stopped");
+    println!("Trace and live ETW sessions stopped");
     let paths = Paths::from_env();
     if purge {
         std::fs::remove_dir_all(&paths.root).map_err(|e| anyhow!("removing {}: {e}", paths.root.display()))?;

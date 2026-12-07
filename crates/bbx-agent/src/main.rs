@@ -346,7 +346,7 @@ fn show_menu(hwnd: HWND) {
     }
 }
 
-/// Tray "Exit": stop recording (service and black box, behind UAC), then
+/// Tray "Exit": stop recording (service and detailed trace, behind UAC), then
 /// close the tray agent. Both come back at the next restart / sign-in.
 fn exit(hwnd: HWND) {
     unsafe {
@@ -541,7 +541,7 @@ fn on_tick() {
             a.settings_checked = Instant::now();
             a.settings = load_settings(&a.paths);
             a.watch.hung_after = a.settings.hung_window_s;
-            // A problem the service can't fix itself (a stuck black box).
+            // A problem the service can't fix itself (a stuck detailed trace).
             // Ignored while stopped: the file may be stale then.
             let health = if a.service_running == Some(true) { read_health(&a.paths) } else { None };
             if health != a.health {

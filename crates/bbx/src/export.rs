@@ -6,7 +6,7 @@
 //!   records.jsonl     every journal record in the range
 //!   verdict.json      the latest shutdown verdict
 //!   eventlogs\*.evtx  System and Application for the range
-//!   blackbox\*.etl    black-box files overlapping the range (open in WPA)
+//!   blackbox\*.etl    trace files overlapping the range (open in WPA)
 //!   dumps\*.dmp       minidumps written in the range
 //!   incident\...      the incident folder (when exporting an incident)
 

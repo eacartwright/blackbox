@@ -388,7 +388,7 @@ pub struct Incident {
     /// When it happened.
     #[serde(default)]
     pub at_ft: i64,
-    /// Black-box / event-log window kept with the incident.
+    /// Trace / event-log window kept with the incident.
     #[serde(default)]
     pub from_ft: i64,
     #[serde(default)]
@@ -407,7 +407,7 @@ pub struct BlackBox {
 
 // ---------------------------------------------------------------- live ETW rollups
 // One record per category per window. `dropped` counts rows beyond the cap
-// (the black box still has every individual event).
+// (the detailed trace still has every individual event).
 
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]
 pub struct NetRow {

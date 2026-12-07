@@ -37,7 +37,7 @@ unsafe extern "system" fn on_ctrl(_ty: u32) -> i32 {
 
 pub fn run_console(verbose: bool, for_secs: Option<u64>) -> Result<()> {
     if !crate::install::is_elevated() {
-        eprintln!("note: not elevated — the black box (ETW) and some process details will be unavailable");
+        eprintln!("note: not elevated — the detailed trace (ETW) and some process details will be unavailable");
     }
     let stop = Stop::new();
     CONSOLE_STOP.set(stop.clone()).ok();
@@ -74,7 +74,7 @@ pub fn status() -> Result<()> {
         Ok(_) => "NOT running".into(),
         Err(e) => format!("unknown — {e}"),
     };
-    println!("  Black box:      {bb}");
+    println!("  Detailed trace: {bb}");
     let paths = paths_readable()?;
     let files = blackbox::list_files(&paths.blackbox());
     let bb_mb: u64 = files.iter().map(|f| f.size).sum::<u64>() / 1048576;
@@ -303,7 +303,7 @@ pub fn mark(note: &str) -> Result<()> {
     let path = dir.join(format!("mark-{}-{}.json", now_ft(), std::process::id()));
     std::fs::write(&path, serde_json::to_vec(&body)?).with_context(|| format!("writing {}", path.display()))?;
     println!("Marked at {}.", fmt_local(now_ft()));
-    println!("Blackbox will keep the black-box recording from the last few minutes together with this note.");
+    println!("Blackbox will keep the trace recording from the last few minutes together with this note.");
     Ok(())
 }
 
@@ -353,7 +353,7 @@ pub fn export(
         let t = to.map(|t| parse_user_time(&t)).transpose()?.unwrap_or_else(now_ft);
         (f, t, t)
     };
-    println!("Exporting {} .. {}{}", fmt_local(from_ft), fmt_local(to_ft), if include_etl { "" } else { " (without black-box files)" });
+    println!("Exporting {} .. {}{}", fmt_local(from_ft), fmt_local(to_ft), if include_etl { "" } else { " (without trace files)" });
     let out = crate::export::export(
         &paths,
         crate::export::ExportOptions { from_ft, to_ft, at_ft, incident, out, include_etl },
@@ -381,7 +381,7 @@ pub fn incidents() -> Result<()> {
     }
     for i in list {
         let etl = blackbox::list_files(&paths.incidents().join(&i.id).join("blackbox")).len();
-        println!("{}  {:<40} {} [{} black-box files]", fmt_local(i.at_ft), i.id, crate::report::short(&i.reason, 90), etl);
+        println!("{}  {:<40} {} [{} trace files]", fmt_local(i.at_ft), i.id, crate::report::short(&i.reason, 90), etl);
     }
     Ok(())
 }

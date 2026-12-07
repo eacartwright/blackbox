@@ -603,7 +603,7 @@ fn moment(st: &State, ft: i64, span: i64) -> Value {
     })
 }
 
-/// Black-box file start times from their names (bb-YYYYMMDD-HHMMSS-mmm.etl,
+/// Trace file start times from their names (bb-YYYYMMDD-HHMMSS-mmm.etl,
 /// local time), sorted.
 fn index_etl(files: &[PathBuf]) -> Vec<(i64, PathBuf)> {
     let mut v: Vec<(i64, PathBuf)> = files

@@ -50,7 +50,7 @@ screens, bugchecks, collector crashes and pulled power cords.
  │  ├─ Device watcher       5 s (CfgMgr diff)   │       incident bundle (.zip)
  │  ├─ Event log collector  push (EvtSubscribe) │                │
  │  ├─ Live ETW consumer    push (phase 2)      │     ┌──────────┴──────────┐
- │  ├─ Black-box ETW ctrl   kernel-written ETL  │     │ bbx.exe (CLI)       │
+ │  ├─ Trace ETW ctrl   kernel-written ETL  │     │ bbx.exe (CLI)       │
  │  ├─ Shutdown classifier  once per boot       │────▶│ status / export /   │
  │  └─ Incident manager     triggers (phase 2)  │     │ last-shutdown / mark│
  └──────────────────────────────────────────────┘     └─────────────────────┘
@@ -73,7 +73,7 @@ language-neutral.
 
 ## 3. Data tiers
 
-### Tier 1 — the black box (high detail, fixed budget)
+### Tier 1 — the detailed trace (high detail, fixed budget)
 
 An ETW session that the **kernel writes directly to disk**. Blackbox never
 parses it while recording, which is why Procmon-level detail costs almost
@@ -109,7 +109,7 @@ nothing.
     stacks and DxgKrnl GPU scheduling. Much higher volume; use for targeted
     investigations.
   - Measured 2026-12-07 on a busy desktop: with all Kernel-Power keywords
-    (CPU performance/idle events) and registry in standard, the black box
+    (CPU performance/idle events) and registry in standard, the detailed trace
     wrote 4-9 MB/s and 2 GB held 5-7 minutes; without them ~2 MB/s, ~17
     minutes, mostly Windows Search file I/O. Registry writes stay in the
     live session either way.
@@ -125,7 +125,7 @@ nothing.
   (`*.old-<time>`, deleted on the next upgrade or uninstall).
 
 Expected history in the standard profile is ~15–60 minutes on an office PC.
-That's why tier 2 exists, and why incidents copy out the black-box window.
+That's why tier 2 exists, and why incidents copy out the trace window.
 
 ### Tier 2 — the journal (summary, days of history)
 
@@ -199,18 +199,18 @@ Triggers:
 - **Unplanned shutdown:** at boot, a verdict of bugcheck, hang, forced
   power-off, degraded reset, abrupt stop or sleep failure opens an incident
   for the 15 minutes before the last heartbeat. That saves the previous
-  boot's black box before pruning can reach it.
+  boot's detailed trace before pruning can reach it.
 
 Each kind has a 10-minute cooldown, and at most 6 automatic incidents are
 opened per hour (manual marks are never limited). An incident writes an
 `Incident` journal record and gets a folder with `incident.json`, hard links
-to the black-box files for the window, System and Application `.evtx`
+to the trace files for the window, System and Application `.evtx`
 exports, and `summary.txt` (the `bbx around` report). For a live trigger it
 first waits `incident_after_s` (60 s) to capture the aftermath.
 
 `bbx export` packs a time range or an incident into a self-contained zip:
 `records.jsonl` (every journal record as JSON lines), `summary.txt`,
-`verdict.json`, `.evtx` exports, black-box `.etl` files (optional),
+`verdict.json`, `.evtx` exports, trace `.etl` files (optional),
 minidumps, the incident folder and a `manifest.json`. This is the hand-off
 format for the phase 4 viewer and AI analysis.
 
@@ -292,7 +292,7 @@ standard `age` tool) opens it.
 ### Viewer and analysis (phase 4)
 
 Everything on the technician side works from a **dataset**: the records of
-a time window plus the black-box files, screenshots, verdict and incident
+a time window plus the trace files, screenshots, verdict and incident
 that go with it, loaded from an export bundle (`.zip`, or `.zip.age` with
 the technician key) or, with `--local`, straight from the journal.
 
@@ -323,7 +323,7 @@ the technician key) or, with `--local`, straight from the journal.
   or reported clearly. Credentials come from `ANTHROPIC_API_KEY` (or
   `ANTHROPIC_AUTH_TOKEN`) on the technician's machine; nothing is sent
   unless the technician asks.
-- **Black-box drill-down**: an offline ETW reader replays the `.etl` files
+- **Trace drill-down**: an offline ETW reader replays the `.etl` files
   for a window of up to 5 minutes and returns Procmon-style rows: process
   start/exit with command lines, image loads, file create/write/delete/
   rename (and optionally reads), registry writes (and optionally queries),
@@ -339,7 +339,7 @@ the technician key) or, with `--local`, straight from the journal.
   network, GPU, heartbeat lateness), event lanes (incidents, event logs,
   user session, processes, devices, Blackbox) with drag-to-zoom, a
   playhead and timed playback, the suspects list, and tabs for the moment
-  under the playhead, the filterable timeline, black-box rows, screenshots,
+  under the playhead, the filterable timeline, trace rows, screenshots,
   Claude analysis and the text report.
 
 ---
@@ -441,8 +441,8 @@ behind it, so a technician can check its reasoning.
 
 | Failure | What survives |
 |---|---|
-| Collector crash | The black box keeps recording (it belongs to the kernel), SCM restarts the service after 5 s, and the next start records `CollectorCrashed`. |
-| Hard reboot or power cut | Journal up to ~1 s before; all closed black-box segments plus most of the open one; `AbruptStop` or `HangThenForcedOff` at the next boot. |
+| Collector crash | The detailed trace keeps recording (it belongs to the kernel), SCM restarts the service after 5 s, and the next start records `CollectorCrashed`. |
+| Hard reboot or power cut | Journal up to ~1 s before; all closed trace segments plus most of the open one; `AbruptStop` or `HangThenForcedOff` at the next boot. |
 | Bugcheck | Same as above, plus the dump; the verdict carries the stop code. |
 | Full OS freeze (nothing runs) | Data up to the freeze. `bbx install` enables **CrashOnCtrlScroll**: hold Right Ctrl and press Scroll Lock twice to force a bugcheck. The kernel dump then contains the in-memory ETW buffers, which `!wmitrace.logsave` can extract, so the last seconds are recovered too. |
 | Disk full | Every tier has a budget, and the service stops expanding before the system volume drops below 2 GB free. |
@@ -457,11 +457,11 @@ behind it, so a technician can check its reasoning.
 - Below-normal process priority, except the heartbeat and journal commit
   thread, which runs at normal priority so the "last alive" signal stays
   accurate under load.
-- Disk budget (defaults, configurable): journal 1.5 GB, black box 2 GB,
+- Disk budget (defaults, configurable): journal 1.5 GB, detailed trace 2 GB,
   incidents 1.5 GB.
 - Blackbox measures its own CPU, memory and I/O in every `SystemSample`, so
   its overhead can always be checked from the data.
-- Measured (phase 1, release build, Windows 11 25H2, 60 s run, black box not
+- Measured (phase 1, release build, Windows 11 25H2, 60 s run, detailed trace not
   included): 0.10% average CPU (0.19% peak), 11.8 MB private memory, 22 MB
   working set (mostly shared system DLL pages), about 100 KB/min of journal
   before compression.
@@ -486,7 +486,7 @@ Command lines, file paths, DNS names and (later) screenshots are sensitive.
 ## 9. Phases
 
 1. **Foundation (this phase).** Journal; heartbeat; system, pool, process,
-   PDH and device samplers; event log collector; black-box ETW controller;
+   PDH and device samplers; event log collector; trace ETW controller;
    shutdown classifier; Windows service; `bbx` CLI (install, uninstall,
    status, run, dump, last-shutdown, mark).
 2. **Live ETW and incidents (built).** Real-time ETW consumer with TDH
@@ -500,7 +500,7 @@ Command lines, file paths, DNS names and (later) screenshots are sensitive.
    bundles. Not covered: CPU/GPU temperatures beyond ACPI thermal zones
    (those need vendor libraries or a kernel driver).
 4. **Viewer and AI (built).** `bbx view` timeline playback across all tiers,
-   black-box drill-down, rule-based suspects, the digest, and Claude analysis
+   trace drill-down, rule-based suspects, the digest, and Claude analysis
    (`bbx analyze`). Startup failures of the service are also written to the
    Application event log and shown by `bbx status`.
 

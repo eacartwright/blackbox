@@ -386,7 +386,7 @@ function renderSuspects() {
 }
 
 // ------------------------------------------------------------ tabs
-const TABS = [["moment", "At this moment"], ["timeline", "Timeline"], ["etl", "Black box"], ["screens", "Screens"], ["ai", "Claude analysis"], ["report", "Report"]];
+const TABS = [["moment", "At this moment"], ["timeline", "Timeline"], ["etl", "Detailed trace"], ["screens", "Screens"], ["ai", "Claude analysis"], ["report", "Report"]];
 function selectTab(t) { tab = t; document.querySelectorAll("#tabs button").forEach(b => b.classList.toggle("on", b.dataset.t === t)); renderTab(); }
 $("tabs").innerHTML = TABS.map(([k, l]) => `<button data-t="${k}">${l}</button>`).join("");
 document.querySelectorAll("#tabs button").forEach(b => b.onclick = () => selectTab(b.dataset.t));
@@ -428,7 +428,7 @@ function renderTimeline(p) {
 }
 
 function renderEtl(p) {
-  if (!INFO.etl_files) { p.innerHTML = `<div class="empty">This dataset has no black-box files. Export without --no-etl to include them.</div>`; return; }
+  if (!INFO.etl_files) { p.innerHTML = `<div class="empty">This dataset has no trace files. Export without --no-etl to include them.</div>`; return; }
   const kinds = ["process", "file", "registry", "network", "disk", "image", "dns", "other"];
   p.innerHTML = `<div class="toolbar"><span>Window: playhead ±</span><input id="ew" type="number" value="5" min="1" max="150" style="width:64px"><span>s</span>
     <input id="eq" type="text" placeholder="Filter (process, path, …)" style="width:240px">
@@ -437,7 +437,7 @@ function renderEtl(p) {
     <button class="primary" id="eg">Load</button></div><div id="eo"><div class="note">Pick a moment on the chart, then Load. Reads the kernel trace for the window: every process start/exit, file, registry, network and disk operation.</div></div>`;
   $("eg").onclick = async () => {
     const w = Math.min(150, Math.max(1, +$("ew").value)) * 1000, ks = [...p.querySelectorAll("[data-k]")].filter(c => c.checked).map(c => c.dataset.k).join(",");
-    $("eo").innerHTML = `<div class="note">Reading black box…</div>`;
+    $("eo").innerHTML = `<div class="note">Reading the detailed trace…</div>`;
     try {
       const r = await api(`/api/etl?from=${playhead - w}&to=${playhead + w}&kinds=${ks}&reads=${$("er").checked ? 1 : 0}&q=${encodeURIComponent($("eq").value)}`);
       if (r.error) { $("eo").innerHTML = `<div class="note">${esc(r.error)}</div>`; return; }

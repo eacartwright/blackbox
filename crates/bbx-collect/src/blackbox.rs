@@ -1,4 +1,4 @@
-//! The black box: a kernel-owned ETW session writing Procmon-grade detail
+//! The detailed trace: a kernel-owned ETW session writing Procmon-grade detail
 //! (process, thread, image, disk, file, registry, network, hard faults) to a
 //! rolling set of .etl files. See ARCHITECTURE.md §3, tier 1.
 //!
@@ -151,7 +151,7 @@ const PROVIDERS: &[(&str, Guid, u8, u64)] = &[
     // Only events bound for the System log (sleep, resume, shutdown, power
     // source, thermal, unexpected reboot): that channel bit is in their
     // keyword. With all keywords, CPU performance/idle events were half of
-    // everything the black box wrote.
+    // everything the detailed trace wrote.
     ("Microsoft-Windows-Kernel-Power", guid(0x331C3B3A, 0x2005, 0x44C2, [0xAC, 0x5E, 0x77, 0x22, 0x0C, 0x37, 0xD6, 0xB4]), 4, KERNEL_POWER_SYSTEM_CHANNEL),
     ("Microsoft-Windows-Kernel-PnP", guid(0x9C205A39, 0x1250, 0x487D, [0xAB, 0xD7, 0xE8, 0x31, 0xC6, 0x29, 0x05, 0x39]), 4, u64::MAX),
     ("Microsoft-Windows-DNS-Client", guid(0x1C95126E, 0x7EEA, 0x49A9, [0xA3, 0xFE, 0xA3, 0x78, 0xB0, 0x3D, 0xDB, 0x4D]), 4, u64::MAX),
@@ -250,7 +250,7 @@ fn guarded_for<T: Send + 'static>(timeout: Duration, what: &'static str, f: impl
         let _ = tx.send(r);
         if matches!(*g, Some((i, ..)) if i == id) {
             *g = None;
-            log::warn!("black-box {what} returned after {} s", started.elapsed().as_secs());
+            log::warn!("trace {what} returned after {} s", started.elapsed().as_secs());
         }
     });
     if spawned.is_err() {
@@ -264,7 +264,7 @@ fn guarded_for<T: Send + 'static>(timeout: Duration, what: &'static str, f: impl
                 Ok(r) => Ok(r),
                 Err(_) => {
                     *g = Some((id, what, started));
-                    log::error!("black-box {what} has not returned after {} s", timeout.as_secs());
+                    log::error!("trace {what} has not returned after {} s", timeout.as_secs());
                     Err(STUCK)
                 }
             }
@@ -302,12 +302,12 @@ fn control(code: u32) -> std::result::Result<SessionInfo, u32> {
 
 fn stuck_message() -> String {
     match stuck() {
-        Some((what, d)) => format!("a black-box {what} has been waiting on Windows for {} min; restarting Windows clears it", d.as_secs() / 60),
-        None => "a black-box call is waiting on Windows".into(),
+        Some((what, d)) => format!("a trace {what} has been waiting on Windows for {} min; restarting Windows clears it", d.as_secs() / 60),
+        None => "a trace call is waiting on Windows".into(),
     }
 }
 
-/// Current state of the black-box session.
+/// Current state of the trace session.
 pub fn query() -> std::result::Result<SessionInfo, String> {
     match control(CONTROL_QUERY) {
         Ok(i) => Ok(i),
@@ -321,8 +321,8 @@ pub fn query() -> std::result::Result<SessionInfo, String> {
 pub fn stop() -> Result<()> {
     match control(CONTROL_STOP) {
         Ok(_) | Err(ERROR_WMI_INSTANCE_NOT_FOUND) => Ok(()),
-        Err(STUCK) => Err(anyhow!("stopping black-box session failed: {}", stuck_message())),
-        Err(e) => Err(anyhow!("stopping black-box session failed: {e}")),
+        Err(STUCK) => Err(anyhow!("stopping trace session failed: {}", stuck_message())),
+        Err(e) => Err(anyhow!("stopping trace session failed: {e}")),
     }
 }
 
@@ -360,8 +360,8 @@ pub fn rotate(dir: &Path, deep: bool, file_mb: u32, buffer_kb: u32) -> Result<Pa
     });
     match rc {
         Ok(0) => Ok(file),
-        Ok(rc) => Err(anyhow!("switching black-box file failed: {rc}")),
-        Err(_) => Err(anyhow!("switching black-box file failed: {}", stuck_message())),
+        Ok(rc) => Err(anyhow!("switching trace file failed: {rc}")),
+        Err(_) => Err(anyhow!("switching trace file failed: {}", stuck_message())),
     }
 }
 
@@ -386,7 +386,7 @@ pub fn start(dir: &Path, deep: bool, file_mb: u32, buffer_kb: u32) -> Result<Ses
             for (pname, g, level, kw) in PROVIDERS {
                 let rc = unsafe { EnableTraceEx2(handle, g, ENABLE_PROVIDER, *level, *kw, 0, 0, std::ptr::null()) };
                 if rc != 0 {
-                    log::warn!("enabling {pname} in the black box failed: {rc}");
+                    log::warn!("enabling {pname} in the detailed trace failed: {rc}");
                 }
             }
         }
@@ -395,9 +395,9 @@ pub fn start(dir: &Path, deep: bool, file_mb: u32, buffer_kb: u32) -> Result<Ses
     let handle = match started {
         Ok((0, h)) => h,
         Ok((ERROR_ALREADY_EXISTS, _)) => return query().map_err(|e| anyhow!(e)),
-        Ok((ERROR_ACCESS_DENIED, _)) => return Err(anyhow!("starting the black-box ETW session needs administrator rights")),
+        Ok((ERROR_ACCESS_DENIED, _)) => return Err(anyhow!("starting the trace ETW session needs administrator rights")),
         Ok((e, _)) => return Err(anyhow!("StartTrace failed: {e}")),
-        Err(_) => return Err(anyhow!("starting the black box failed: {}", stuck_message())),
+        Err(_) => return Err(anyhow!("starting the detailed trace failed: {}", stuck_message())),
     };
     Ok(SessionInfo { running: true, file: file.display().to_string(), handle, ..Default::default() })
 }
@@ -446,7 +446,7 @@ pub fn prune(dir: &Path, max_bytes: u64) -> (usize, u64) {
 }
 
 /// Hard-link (or copy, across volumes) every .etl overlapping [from, to]
-/// into `dest`. Hard links keep the data alive after the black box prunes
+/// into `dest`. Hard links keep the data alive after the detailed trace prunes
 /// its own copy, at no extra disk cost.
 pub fn link_window(dir: &Path, dest: &Path, from_ft: i64, to_ft: i64) -> Result<usize> {
     use windows_sys::Win32::Storage::FileSystem::CreateHardLinkW;
@@ -475,7 +475,7 @@ pub fn run(ctx: &Ctx) -> Result<()> {
     let cfg = &ctx.cfg;
     let dir = ctx.paths.blackbox();
     if !cfg.blackbox_enabled {
-        ctx.status("blackbox", "info", "black box disabled in config");
+        ctx.status("blackbox", "info", "detailed trace disabled in config");
         return Ok(());
     }
     let ensure = |ctx: &Ctx| -> Result<SessionInfo> {
@@ -505,7 +505,7 @@ pub fn run(ctx: &Ctx) -> Result<()> {
     let mut report = |ctx: &Ctx, p: Option<String>| match (&p, &problem) {
         (None, None) => {}
         (None, Some(_)) => {
-            ctx.status("blackbox", "info", "black box recording again");
+            ctx.status("blackbox", "info", "detailed trace recording again");
             set_health(ctx, None);
             problem = None;
         }
@@ -526,14 +526,14 @@ pub fn run(ctx: &Ctx) -> Result<()> {
             match ensure(ctx) {
                 Ok(i) => info = i,
                 Err(e) => {
-                    let msg = if stuck().is_some() { stuck_message() } else { format!("black box not running and could not be restarted: {e:#}") };
+                    let msg = if stuck().is_some() { stuck_message() } else { format!("detailed trace not running and could not be restarted: {e:#}") };
                     report(ctx, Some(msg));
                     continue;
                 }
             }
             let lost = info.events_lost + info.log_buffers_lost;
             if lost > last_lost {
-                ctx.status("blackbox", "warn", format!("black box dropped {} buffers/events (system under heavy load)", lost - last_lost));
+                ctx.status("blackbox", "warn", format!("detailed trace dropped {} buffers/events (system under heavy load)", lost - last_lost));
                 last_lost = lost;
             }
             if info.buffers_written != progress.0 {
@@ -541,7 +541,7 @@ pub fn run(ctx: &Ctx) -> Result<()> {
                 report(ctx, None);
             } else if progress.1.elapsed() >= Duration::from_secs(300) {
                 // Even an idle PC fills a buffer within minutes; try a new file.
-                report(ctx, Some(format!("black box has written nothing for {} min", progress.1.elapsed().as_secs() / 60)));
+                report(ctx, Some(format!("detailed trace has written nothing for {} min", progress.1.elapsed().as_secs() / 60)));
                 last_roll = Instant::now() - roll_every;
             }
         }
@@ -561,7 +561,7 @@ pub fn run(ctx: &Ctx) -> Result<()> {
             last_prune = Instant::now();
             let (n, freed) = prune(&dir, cfg.blackbox_max_mb * 1048576);
             if n > 0 {
-                log::debug!("black box pruned {n} files ({} MB)", freed / 1048576);
+                log::debug!("detailed trace pruned {n} files ({} MB)", freed / 1048576);
             }
         }
     }
