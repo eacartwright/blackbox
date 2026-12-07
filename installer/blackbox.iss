@@ -84,6 +84,7 @@ Name: "{autoprograms}\Blackbox Viewer"; Filename: "{app}\bbx.exe"; Parameters: "
 
 [UninstallDelete]
 Type: files; Name: "{app}\install.log"
+Type: files; Name: "{app}\*.old-*"
 
 [Code]
 var
@@ -92,6 +93,40 @@ var
   WasRecording: Boolean;
   // The files were replaced and bbx install ran.
   InstallFinished: Boolean;
+  // Where the old program files were moved aside (empty: not moved).
+  SetAsideBbx, SetAsideAgent: String;
+
+// Move an installed program file aside so a new one can be written even if
+// an old process that can't exit (stuck inside a Windows call) still has it
+// open: Windows allows renaming such a file, just not replacing it.
+function SetAside(Name: String): String;
+var
+  Path, Dest: String;
+begin
+  Result := '';
+  Path := ExpandConstant('{app}\') + Name;
+  if not FileExists(Path) then
+    exit;
+  Dest := Path + '.old-' + GetDateTimeString('yyyymmddhhnnss', #0, #0);
+  if RenameFile(Path, Dest) then
+    Result := Dest;
+end;
+
+// Delete files moved aside by this or earlier upgrades; any still locked
+// stay until the next one (or uninstall).
+procedure RemoveSetAside();
+var
+  FindRec: TFindRec;
+begin
+  if FindFirst(ExpandConstant('{app}\*.old-*'), FindRec) then
+  try
+    repeat
+      DeleteFile(ExpandConstant('{app}\') + FindRec.Name);
+    until not FindNext(FindRec);
+  finally
+    FindClose(FindRec);
+  end;
+end;
 
 function NeedsAddPath(Dir: String): Boolean;
 var
@@ -194,6 +229,9 @@ begin
   end;
   Exec(ExpandConstant('{sys}\taskkill.exe'), '/IM bbx-agent.exe /F', '', SW_HIDE, ewWaitUntilTerminated, Rc);
   Exec(ExpandConstant('{sys}\taskkill.exe'), '/IM bbx.exe /F', '', SW_HIDE, ewWaitUntilTerminated, Rc);
+  RemoveSetAside();
+  SetAsideBbx := SetAside('bbx.exe');
+  SetAsideAgent := SetAside('bbx-agent.exe');
 end;
 
 // Setup stopped after PrepareToInstall (cancelled, or a file couldn't be
@@ -202,6 +240,14 @@ procedure DeinitializeSetup();
 var
   Rc: Integer;
 begin
+  // Put back program files moved aside if setup didn't get to replace them.
+  if not InstallFinished then
+  begin
+    if (SetAsideBbx <> '') and not FileExists(ExpandConstant('{app}\bbx.exe')) then
+      RenameFile(SetAsideBbx, ExpandConstant('{app}\bbx.exe'));
+    if (SetAsideAgent <> '') and not FileExists(ExpandConstant('{app}\bbx-agent.exe')) then
+      RenameFile(SetAsideAgent, ExpandConstant('{app}\bbx-agent.exe'));
+  end;
   if WasRecording and not InstallFinished and FileExists(ExpandConstant('{app}\bbx.exe')) then
   begin
     Exec(ExpandConstant('{app}\bbx.exe'), 'start', '', SW_HIDE, ewWaitUntilTerminated, Rc);
@@ -218,6 +264,7 @@ begin
   if CurStep <> ssPostInstall then
     exit;
   InstallFinished := True;
+  RemoveSetAside();
   if not WizardIsComponentSelected('recorder') then
     exit;
   Args := 'install';

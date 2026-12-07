@@ -101,11 +101,28 @@ nothing.
   they're NTFS hard links.
 - Profiles:
   - **standard**: process, thread, image load, disk I/O (with file names),
-    file I/O, registry, TCP/IP, hard faults, plus the Kernel-Power, Kernel-PnP,
-    StorPort and DNS-Client providers.
-  - **deep**: adds context switches, DPC/ISR, sampled CPU profile, stacks and
-    DxgKrnl GPU scheduling. Much higher volume; use for targeted
+    file I/O, TCP/IP, hard faults, plus the Kernel-PnP, StorPort and
+    DNS-Client providers, and Kernel-Power limited to events bound for the
+    System log (sleep, resume, shutdown, power source, thermal, unexpected
+    reboot).
+  - **deep**: adds registry, context switches, DPC/ISR, sampled CPU profile,
+    stacks and DxgKrnl GPU scheduling. Much higher volume; use for targeted
     investigations.
+  - Measured 2026-12-07 on a busy desktop: with all Kernel-Power keywords
+    (CPU performance/idle events) and registry in standard, the black box
+    wrote 4-9 MB/s and 2 GB held 5-7 minutes; without them ~2 MB/s, ~17
+    minutes, mostly Windows Search file I/O. Registry writes stay in the
+    live session either way.
+- Robustness: rotation is checked every second and each file is capped by
+  the kernel at 8x `blackbox_file_mb`. Every ETW control call runs on its own
+  thread with a 30 s timeout. On 2026-12-02 a file switch during a ~40 MB/s
+  startup storm never returned: the collector sat stuck for a day, silently,
+  and the half-exited process kept `bbx.exe` locked so the next upgrade
+  failed. Now a stuck call is reported (CollectorStatus error, repeated
+  hourly; `public\health.json`, which the tray turns into a "restart this
+  PC" notice), no further calls are made until it returns, and both
+  `bbx install` and setup move a locked program file aside
+  (`*.old-<time>`, deleted on the next upgrade or uninstall).
 
 Expected history in the standard profile is ~15–60 minutes on an office PC.
 That's why tier 2 exists, and why incidents copy out the black-box window.

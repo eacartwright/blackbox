@@ -134,6 +134,38 @@ fn run(cmd: &str, args: &[&str]) -> bool {
     }
 }
 
+/// Suffix of a program file moved aside because it was still locked.
+const SET_ASIDE: &str = ".old-";
+
+/// Copy `src` over `dst`. If `dst` is locked (an old process that can't
+/// exit, e.g. stuck in a Windows call, still has it mapped), move it aside:
+/// Windows allows renaming a running program's file, just not replacing it.
+fn replace_file(src: &Path, dst: &Path) -> Result<()> {
+    match std::fs::copy(src, dst) {
+        Ok(_) => Ok(()),
+        Err(first) if dst.exists() => {
+            let name = dst.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+            let aside = dst.with_file_name(format!("{name}{SET_ASIDE}{}", chrono::Local::now().format("%Y%m%d%H%M%S")));
+            std::fs::rename(dst, &aside).with_context(|| format!("copy to {} failed ({first}), and moving it aside failed", dst.display()))?;
+            println!("{} was still in use; moved it aside to {}", dst.display(), aside.display());
+            std::fs::copy(src, dst).with_context(|| format!("copy to {}", dst.display()))?;
+            Ok(())
+        }
+        Err(e) => Err(e).with_context(|| format!("copy to {}", dst.display())),
+    }
+}
+
+/// Delete program files moved aside by earlier upgrades (those still locked
+/// stay until the next one).
+fn remove_set_aside(dir: &Path) {
+    let Ok(rd) = std::fs::read_dir(dir) else { return };
+    for e in rd.flatten() {
+        if e.file_name().to_string_lossy().contains(SET_ASIDE) {
+            let _ = std::fs::remove_file(e.path());
+        }
+    }
+}
+
 fn wait_for_state(svc: &windows_service::service::Service, want: ServiceState, timeout: Duration) -> bool {
     let t0 = Instant::now();
     while t0.elapsed() < timeout {
@@ -176,17 +208,18 @@ pub fn install(opts: InstallOptions) -> Result<()> {
     kill_installed_bbx();
     let dir = install_dir();
     std::fs::create_dir_all(&dir)?;
+    remove_set_aside(&dir);
     let exe_src = std::env::current_exe()?;
     let exe_dst = dir.join("bbx.exe");
     if !same_file(&exe_src, &exe_dst) {
-        std::fs::copy(&exe_src, &exe_dst).with_context(|| format!("copy to {}", exe_dst.display()))?;
+        replace_file(&exe_src, &exe_dst)?;
     }
     println!("Installed {}", exe_dst.display());
     let agent_src = exe_src.with_file_name("bbx-agent.exe");
     let agent_dst = dir.join("bbx-agent.exe");
     let have_agent = if agent_src.exists() {
         if !same_file(&agent_src, &agent_dst) {
-            std::fs::copy(&agent_src, &agent_dst).with_context(|| format!("copy to {}", agent_dst.display()))?;
+            replace_file(&agent_src, &agent_dst)?;
         }
         println!("Installed {}", agent_dst.display());
         true

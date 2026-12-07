@@ -72,6 +72,8 @@ struct Agent {
     last_signal: Option<String>,
     /// Last seen service state, to announce when recording stops or starts.
     service_running: Option<bool>,
+    /// A problem the service reported in public\health.json, once shown.
+    health: Option<String>,
     taskbar_created: u32,
     /// Suppress stall detection right after resume/unlock.
     quiet_until: Instant,
@@ -95,6 +97,13 @@ fn session_id() -> u32 {
     let mut s = 0u32;
     unsafe { windows_sys::Win32::System::RemoteDesktop::ProcessIdToSessionId(std::process::id(), &mut s) };
     s
+}
+
+/// The problem in public\health.json, if the service wrote one.
+fn read_health(paths: &Paths) -> Option<String> {
+    let b = std::fs::read(paths.public().join("health.json")).ok()?;
+    let v: serde_json::Value = serde_json::from_slice(&b).ok()?;
+    v.get("problem")?.as_str().map(String::from)
 }
 
 fn load_settings(paths: &Paths) -> AgentSettings {
@@ -162,6 +171,7 @@ fn main() {
                 last_tick: Instant::now(),
                 last_signal: read_signal(&paths).map(|s| s.id),
                 service_running: service::running(),
+                health: None,
                 taskbar_created,
                 quiet_until: Instant::now() + Duration::from_secs(10),
             })
@@ -189,6 +199,7 @@ fn main() {
 /// Tray tooltip text (max 127 characters).
 const TIP_RECORDING: &str = "Blackbox is ON";
 const TIP_STOPPED: &str = "Blackbox is OFF";
+const TIP_NEEDS_RESTART: &str = "Blackbox is ON, but part of it needs this PC to be restarted";
 
 fn icon_data(hwnd: HWND) -> NOTIFYICONDATAW {
     let mut nid: NOTIFYICONDATAW = unsafe { std::mem::zeroed() };
@@ -233,11 +244,15 @@ fn add_tray(hwnd: HWND) {
 }
 
 /// Tooltip and icon (red dot / grey ring) for the recording state.
-fn set_tip(hwnd: HWND, recording: bool) {
+fn set_tip(hwnd: HWND, recording: bool, needs_restart: bool) {
     let mut nid = icon_data(hwnd);
     nid.uFlags = NIF_TIP | NIF_ICON;
     nid.hIcon = tray_icon(recording);
-    let tip = if recording { TIP_RECORDING } else { TIP_STOPPED };
+    let tip = match (recording, needs_restart) {
+        (true, true) => TIP_NEEDS_RESTART,
+        (true, false) => TIP_RECORDING,
+        (false, _) => TIP_STOPPED,
+    };
     copy_into(&mut nid.szTip, tip);
     unsafe { Shell_NotifyIconW(NIM_MODIFY, &nid) };
 }
@@ -520,12 +535,26 @@ fn on_tick() {
                 balloon(a.hwnd, title, text);
             }
             a.service_running = now_running;
-            set_tip(a.hwnd, now_running == Some(true));
+            set_tip(a.hwnd, now_running == Some(true), a.health.is_some());
         }
         if a.settings_checked.elapsed() > Duration::from_secs(60) {
             a.settings_checked = Instant::now();
             a.settings = load_settings(&a.paths);
             a.watch.hung_after = a.settings.hung_window_s;
+            // A problem the service can't fix itself (a stuck black box).
+            // Ignored while stopped: the file may be stale then.
+            let health = if a.service_running == Some(true) { read_health(&a.paths) } else { None };
+            if health != a.health {
+                if health.is_some() {
+                    balloon(
+                        a.hwnd,
+                        "Blackbox needs a restart",
+                        "Part of Blackbox's recording has stopped working. Restarting this PC fixes it; the rest keeps recording until then.",
+                    );
+                }
+                a.health = health;
+                set_tip(a.hwnd, a.service_running == Some(true), a.health.is_some());
+            }
         }
         for e in a.watch.tick() {
             let urgent = e.kind == "hung" || e.kind == "hung_end";

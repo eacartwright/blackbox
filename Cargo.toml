@@ -3,7 +3,7 @@ resolver = "2"
 members = ["crates/bbx-core", "crates/bbx-collect", "crates/bbx", "crates/bbx-agent"]
 
 [workspace.package]
-version = "0.1.0"
+version = "0.1.1"
 edition = "2021"
 publish = false
 

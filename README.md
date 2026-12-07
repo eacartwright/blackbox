@@ -32,7 +32,7 @@ What's left to do, known issues and where things live (including the tray icon t
 | In each user session (tray agent) | hung windows, desktop stalls, **display turning off**, lock/unlock, foreground app, idle/active, Explorer restarts; optional screenshot ring kept only for incidents |
 | Hourly | disk health: NVMe/SATA SMART, temperature, wear, media errors, the drive's own unsafe-shutdown count |
 | On change | AC / battery state |
-| Black box | kernel ETW: process, thread, image load, disk, file and registry I/O, TCP/IP, hard faults, plus Kernel-Power, Kernel-PnP, StorPort, DNS-Client, in rolling `.etl` files (open them with Windows Performance Analyzer) |
+| Black box | kernel ETW: process, thread, image load, disk and file I/O, TCP/IP, hard faults, plus power transitions, Kernel-PnP, StorPort, DNS-Client, in rolling `.etl` files (open them with Windows Performance Analyzer); the **deep** profile adds registry, context switches, DPCs, interrupts and CPU sampling |
 
 ## Build
 
@@ -76,7 +76,7 @@ design); `build.rs` in `bbx` and `bbx-agent` embeds them.
 Unattended, e.g. from Intune or a script:
 
 ```powershell
-Blackbox-Setup-0.1.0.exe /VERYSILENT /RECIPIENT=age1...
+Blackbox-Setup-0.1.1.exe /VERYSILENT /RECIPIENT=age1...
 ```
 
 Add `/MERGETASKS="!evidence"` to leave Windows logging settings alone, or
@@ -208,7 +208,7 @@ The same settings live in `C:\ProgramData\Blackbox\config.json` (restart the ser
 | `screenshots` | `false` | Keep a 2-minute ring of grayscale screenshots in the agent's memory; saved only with incidents |
 | `packet_capture` | `false` | pktmon header capture ring (256 MB), saved as `.pcapng` with incidents |
 | `export_recipients` | `[]` | age public keys; bundles are then always encrypted |
-| `profile` | `standard` | `deep` adds context switches, DPCs, interrupts and CPU sampling to the black box |
+| `profile` | `standard` | `deep` adds registry, context switches, DPCs, interrupts and CPU sampling to the black box (several times the volume) |
 
 For a total freeze where nothing responds, once CrashOnCtrlScroll is enabled
 (it takes effect after the next reboot), hold **Right Ctrl** and press **Scroll

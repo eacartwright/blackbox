@@ -99,6 +99,7 @@ All user-facing text of the tray agent is in `crates/bbx-agent/src/main.rs`:
 | Hover tooltip (max 127 characters) | `add_tray()`: `copy_into(&mut nid.szTip, "...")` |
 | Right-click menu items | `show_menu()`: the `AppendMenuW(...)` calls |
 | Tooltip when recording / stopped | `TIP_RECORDING`, `TIP_STOPPED` constants |
+| "Needs a restart" tooltip and notification (black box stuck) | `TIP_NEEDS_RESTART`; `on_tick()`: the `balloon(...)` after `read_health` |
 | "Recording stopped / started" notifications | `on_tick()`: the `balloon(...)` after the service-state check |
 | "About Blackbox" dialog | `show_menu()`: the `MessageBoxW(...)` text and title |
 | "Exit…" confirmation and "still running" notification | `exit()` |
