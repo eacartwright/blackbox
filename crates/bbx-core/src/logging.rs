@@ -1,4 +1,4 @@
-//! Minimal diagnostic logger for BlackBox itself (not the journal): a text
+//! Minimal diagnostic logger for Blackbox itself (not the journal): a text
 //! file under logs\, rolled at 10 MB, optionally echoed to stderr.
 
 use std::fs::{File, OpenOptions};

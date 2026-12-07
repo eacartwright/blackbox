@@ -1,6 +1,6 @@
-# BlackBox
+# Blackbox
 
-A flight recorder for Windows. Install it on a machine that "just freezes",
+Blackbox records what a Windows PC is doing. Install it on a machine that "just freezes",
 "goes black" or "reboots by itself", leave it running, and when it happens
 again you can see what the machine was doing right before, and how it went
 down.
@@ -55,7 +55,7 @@ cargo test --workspace
 .\scripts\build-installer.ps1
 ```
 
-Builds, tests and packages `dist\BlackBox-Setup-<version>.exe` (needs
+Builds, tests and packages `dist\Blackbox-Setup-<version>.exe` (needs
 [Inno Setup 6](https://jrsoftware.org/isinfo.php): `winget install JRSoftware.InnoSetup`).
 The setup asks for administrator rights and offers two types:
 
@@ -76,7 +76,7 @@ design); `build.rs` in `bbx` and `bbx-agent` embeds them.
 Unattended, e.g. from Intune or a script:
 
 ```powershell
-BlackBox-Setup-0.1.0.exe /VERYSILENT /RECIPIENT=age1...
+Blackbox-Setup-0.1.0.exe /VERYSILENT /RECIPIENT=age1...
 ```
 
 Add `/MERGETASKS="!evidence"` to leave Windows logging settings alone, or
@@ -94,10 +94,10 @@ The setup program above does this for you. By hand, from an elevated
 bbx install [--recipient age1...]
 ```
 
-This copies `bbx.exe` and `bbx-agent.exe` to `C:\Program Files\BlackBox`,
-registers the `BlackBox` service (automatic start, restarts on failure),
+This copies `bbx.exe` and `bbx-agent.exe` to `C:\Program Files\Blackbox`,
+registers the `Blackbox` service (automatic start, restarts on failure),
 starts the tray agent at every sign-in, stores data under
-`C:\ProgramData\BlackBox`, and turns on extra Windows evidence:
+`C:\ProgramData\Blackbox`, and turns on extra Windows evidence:
 
 - the Task Scheduler operational log
 - larger System and Application logs
@@ -116,24 +116,24 @@ because the recordings are readable only by administrators):
   or a custom range of up to 48 hours. The hidden viewer quits 10 minutes after
   the page is closed.
 - **Send to technician…** saves the newest incident from the last 24 hours (or
-  else the last 30 minutes) to the user's Desktop as `BlackBox-<PC>-<time>.zip.age`,
+  else the last 30 minutes) to the user's Desktop as `Blackbox-<PC>-<time>.zip.age`,
   encrypted for the technician key set during setup, and shows it in Explorer.
   The user emails it or shares it from there. With black-box files included it's
   typically tens of MB.
 
 **On the technician's PC** (setup type **Technician tools only**):
 
-1. Run `bbx keygen` once. The key is saved in `%APPDATA%\BlackBox\blackbox-tech.key`
+1. Run `bbx keygen` once. The key is saved in `%APPDATA%\Blackbox\blackbox-tech.key`
    (back it up: bundles can't be opened without it), and it prints the public
    key to paste into each client's setup. Running it again shows the same public key.
-2. Double-click a `.zip.age` bundle, or use **BlackBox Viewer** in the Start menu
+2. Double-click a `.zip.age` bundle, or use **Blackbox Viewer** in the Start menu
    to pick one. The key is found automatically; `-i <key>` still works.
 
 That opens the viewer in your browser. For reading room, drag the bar under
 the chart, press **C** for a compact strip of event markers, or **S** to hide
 the suspects; **←/→** step the playhead 5 seconds (**Shift** for 1 minute). It has the timeline with playback, ranked suspects, black-box drill-down and screenshots. Its **Claude analysis** tab explains what happened once it has an Anthropic API
 key: put the key (from console.anthropic.com) on one line in
-`%APPDATA%\BlackBox\anthropic.key`, next to the technician key, or set
+`%APPDATA%\Blackbox\anthropic.key`, next to the technician key, or set
 `ANTHROPIC_API_KEY`, which takes precedence. The same analysis from the command line:
 
 ```bash
@@ -171,14 +171,15 @@ Other commands:
 | `bbx view [bundle] [-i key]` | Viewer: charts, event lanes, playback, suspects, moment details, black-box rows, screenshots, Claude analysis. No bundle: asks for one. `--local --around 16:30` reads this machine (with the incident and range picker); `--idle-exit <secs>` quits once the page is closed |
 | `bbx suspects <bundle>` | Rule-based ranked causes with evidence |
 | `bbx digest <bundle> [-o file]` | The text that `analyze` would send, to review first |
-| `bbx analyze <bundle> [-q question]` | Ask Claude (`claude-opus-5-5`) what happened; needs the API key in `%APPDATA%\BlackBox\anthropic.key` or `ANTHROPIC_API_KEY` |
-| `bbx keygen` | Create the technician key in `%APPDATA%\BlackBox` (or show its public key if it exists); the `age1...` public key goes in the client setup or `config.json` `export_recipients` |
+| `bbx analyze <bundle> [-q question]` | Ask Claude (`claude-opus-5-5`) what happened; needs the API key in `%APPDATA%\Blackbox\anthropic.key` or `ANTHROPIC_API_KEY` |
+| `bbx keygen` | Create the technician key in `%APPDATA%\Blackbox` (or show its public key if it exists); the `age1...` public key goes in the client setup or `config.json` `export_recipients` |
 | `bbx decrypt <bundle.age> [-i key]` | Decrypt a bundle to a plain .zip |
 | `bbx blackbox status` | ETW session state and files |
 | `bbx run --for-secs 60` | Record in the foreground (testing; no black box unless elevated) |
-| `bbx stop` / `bbx start` | Stop recording (service and both ETW sessions) / start again; elevated. Also in the tray menu, behind a UAC prompt. Tray **Exit…** stops recording and closes the tray icon; both return at the next restart, or from **BlackBox** in the Start menu |
+| `bbx stop` / `bbx start` | Stop recording (service and both ETW sessions) / start again; elevated. Also in the tray menu, behind a UAC prompt. Tray **Exit…** stops recording and closes the tray icon; both return at the next restart, or from **Blackbox** in the Start menu |
 | `bbx settings` | The Settings window (elevated); also **Settings…** in the tray menu |
 | `bbx autostart [on\|off]` | Show or change whether recording and the tray icon start with Windows; elevated to change |
+| `bbx clear [--yes]` | Delete everything recorded so far (journal, black box, incidents) and keep recording; settings kept; elevated. Also **Delete recordings now…** in Settings > Storage |
 | `bbx uninstall [--purge]` | Remove the service and black box (and optionally all data) |
 
 Users can also press **Ctrl+Alt+Shift+B**, or right-click the tray icon >
@@ -187,14 +188,20 @@ Users can also press **Ctrl+Alt+Shift+B**, or right-click the tray icon >
 ### Settings
 
 Right-click the tray icon > **Settings…** (administrator approval) to change
-everything below without editing files: whether BlackBox starts with Windows,
+everything below without editing files: whether Blackbox starts with Windows,
 black-box detail, disk limits (with what's in use now), screenshots, packet
 capture, technician keys, redaction patterns, sampling intervals and the event
 logs recorded. **Save** writes `config.json` and restarts recording for a few
 seconds so the changes take effect; **Restore defaults** keeps the technician
 keys. Upgrading keeps "don't start with Windows" if it was turned off.
 
-The same settings live in `C:\ProgramData\BlackBox\config.json` (restart the service after editing it by hand). The ones most often changed:
+**Delete recordings now…** (Storage tab) wipes what has been recorded so far,
+for example when the problem hasn't happened for weeks and the client wants the
+old data gone. Recording pauses for a few seconds and carries on; settings,
+technician keys and the event log bookmarks (so old Windows events aren't read
+again) are kept.
+
+The same settings live in `C:\ProgramData\Blackbox\config.json` (restart the service after editing it by hand). The ones most often changed:
 
 | Setting | Default | |
 |---|---|---|

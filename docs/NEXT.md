@@ -12,12 +12,12 @@ list for the next session.
   `crates/bbx/src/install.rs`). On NOSTROMO the folder still has an extra
   `NOSTROMO\evan:(F)` entry, probably added by Explorer's "Continue" prompt.
   Run `target\release\bbx.exe install` elevated, then check
-  `icacls C:\ProgramData\BlackBox` shows only SYSTEM and Administrators.
+  `icacls C:\ProgramData\Blackbox` shows only SYSTEM and Administrators.
 - [ ] **A real Claude call.** The client is tested only against a mock server.
   Set `ANTHROPIC_API_KEY` and run `bbx analyze <bundle>`, or use the viewer's
   Claude tab, then judge the answer's quality on a real incident.
 - [ ] **pktmon ring**, elevated: set `"packet_capture": true` in
-  `C:\ProgramData\BlackBox\config.json`, restart the service, mark an
+  `C:\ProgramData\Blackbox\config.json`, restart the service, mark an
   incident, and confirm the incident folder gets a `packets.pcapng` that
   opens in Wireshark.
 - [ ] **SATA SMART on real hardware.** NOSTROMO has only NVMe drives, so the
@@ -32,7 +32,7 @@ list for the next session.
   were tested; the clicks, UAC prompt, Desktop file and Explorer selection were
   not.
 - [ ] **Technician install type on a real technician PC:** double-clicking a
-  `.zip.age` and the BlackBox Viewer file picker.
+  `.zip.age` and the Blackbox Viewer file picker.
 
 ## 2. Known issues and rough edges
 
@@ -100,7 +100,7 @@ All user-facing text of the tray agent is in `crates/bbx-agent/src/main.rs`:
 | Right-click menu items | `show_menu()`: the `AppendMenuW(...)` calls |
 | Tooltip when recording / stopped | `TIP_RECORDING`, `TIP_STOPPED` constants |
 | "Recording stopped / started" notifications | `on_tick()`: the `balloon(...)` after the service-state check |
-| "About BlackBox" dialog | `show_menu()`: the `MessageBoxW(...)` text and title |
+| "About Blackbox" dialog | `show_menu()`: the `MessageBoxW(...)` text and title |
 | "Exit…" confirmation and "still running" notification | `exit()` |
 | "Send to technician…" confirmation and saved / not saved notifications | `send_to_technician()`, `export_done()` |
 | "View recordings…" refusal notification | `show_menu()`: `CMD_VIEW` |

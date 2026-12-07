@@ -14,7 +14,7 @@ pub const MAX_CHARS: usize = 220_000;
 
 pub fn build(ds: &Dataset, suspects: &[Suspect]) -> String {
     let mut o = String::new();
-    let _ = writeln!(o, "# BlackBox digest\n");
+    let _ = writeln!(o, "# Blackbox digest\n");
     let _ = writeln!(o, "- Machine: {} — {}", ds.host, ds.os);
     let _ = writeln!(o, "- Recording window: {} .. {}", fmt_local(ds.from_ft), fmt_local(ds.to_ft));
     let _ = writeln!(o, "- Moment of interest: {}", fmt_local(ds.at_ft));
@@ -111,7 +111,7 @@ mod tests {
         ds.records.push(Rec { seq: 999, ft: 300 * FT_PER_SEC, rtype: RecordType::Note as u16, data: json!({"text": "screen went black", "user": "bob", "source": "mark"}) });
         ds.records.sort_by_key(|r| r.ft);
         let d = build(&ds, &[]);
-        for h in ["# BlackBox digest", "What the user reported", "screen went black", "Rule-based suspects", "Situation report", "VITALS"] {
+        for h in ["# Blackbox digest", "What the user reported", "screen went black", "Rule-based suspects", "Situation report", "VITALS"] {
             assert!(d.contains(h), "missing {h}");
         }
         assert!(d.len() < MAX_CHARS);

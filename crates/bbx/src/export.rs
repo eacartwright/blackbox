@@ -1,7 +1,7 @@
 //! `bbx export`: one self-contained .zip for a time range or an incident,
-//! readable without BlackBox installed (JSON lines, .evtx, .etl, text).
+//! readable without Blackbox installed (JSON lines, .evtx, .etl, text).
 //!
-//!   manifest.json     host, OS, range, record counts, BlackBox version
+//!   manifest.json     host, OS, range, record counts, Blackbox version
 //!   summary.txt       the `bbx around` report
 //!   records.jsonl     every journal record in the range
 //!   verdict.json      the latest shutdown verdict

@@ -1,4 +1,4 @@
-# Builds the release binaries and BlackBox-Setup-<version>.exe in dist\.
+# Builds the release binaries and Blackbox-Setup-<version>.exe in dist\.
 # Needs Rust (MSVC), the Visual Studio C++ Build Tools and Inno Setup 6
 # (winget install JRSoftware.InnoSetup).
 #   .\scripts\build-installer.ps1            # build, test, package
@@ -18,7 +18,7 @@ $iscc = @(
 ) | Where-Object { Test-Path $_ } | Select-Object -First 1
 if (-not $iscc) { throw 'Inno Setup 6 not found. Install it with: winget install JRSoftware.InnoSetup' }
 
-Write-Host "Building BlackBox $version"
+Write-Host "Building Blackbox $version"
 cargo build --release
 if ($LASTEXITCODE) { throw 'cargo build failed' }
 if (-not $SkipTests) {
@@ -28,4 +28,4 @@ if (-not $SkipTests) {
 
 & $iscc /Qp "/DAppVersion=$version" installer\blackbox.iss
 if ($LASTEXITCODE) { throw 'Inno Setup failed' }
-Get-Item "dist\BlackBox-Setup-$version.exe" | Select-Object FullName, @{n='MB';e={[math]::Round($_.Length / 1MB, 1)}}
+Get-Item "dist\Blackbox-Setup-$version.exe" | Select-Object FullName, @{n='MB';e={[math]::Round($_.Length / 1MB, 1)}}

@@ -10,7 +10,7 @@
 //!   roll size, so a dead service can't fill the disk.
 //! * The session outlives the service: a collector crash doesn't stop it,
 //!   and a restarted service adopts it by name.
-//! * BlackBox never parses these files while recording.
+//! * Blackbox never parses these files while recording.
 
 use crate::util::{below_normal_priority, from_wide, wide, wide_path};
 use crate::Ctx;

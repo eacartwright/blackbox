@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>BlackBox Viewer</title>
+<title>Blackbox Viewer</title>
 <style>
 :root {
   --bg: #f6f7f9; --panel: #ffffff; --ink: #1d2330; --muted: #667085; --line: #e3e6ec; --soft: #eef1f5;
@@ -92,7 +92,7 @@ pre { font-family: var(--mono); font-size: 12px; white-space: pre-wrap; margin: 
 </head>
 <body>
 <header>
-  <div class="brand">BlackBox</div>
+  <div class="brand">Blackbox</div>
   <div id="meta">Loading…</div>
   <div id="verdict" class="badge" hidden></div>
   <span id="pick" hidden>
@@ -132,7 +132,7 @@ const num = (v, d = 0) => v == null || Number.isNaN(v) ? "–" : Number(v).toLoc
 
 let INFO = null, SERIES = null, EVENTS = [], SUSPECTS = [];
 let view = { from: 0, to: 1 }, playhead = 0, playing = null, tab = "moment";
-const LANES = [["incident", "Incidents"], ["event", "Event logs"], ["user", "User session"], ["process", "Processes"], ["device", "Devices"], ["system", "BlackBox"]];
+const LANES = [["incident", "Incidents"], ["event", "Event logs"], ["user", "User session"], ["process", "Processes"], ["device", "Devices"], ["system", "Blackbox"]];
 const PANELS = [
   { key: "cpu", label: "CPU %", src: "hb", max: 100, color: "--c1" },
   { key: "commit", label: "Commit %", src: "hb", max: 100, color: "--c2" },
@@ -560,7 +560,7 @@ async function loadSource(body) {
   try {
     [INFO, SERIES, EVENTS, SUSPECTS] = await Promise.all([api("/api/info"), api("/api/series"), api("/api/events"), api("/api/suspects")]);
   } catch (e) { $("meta").textContent = "Cannot load data: " + e.message; return; }
-  document.title = `BlackBox · ${INFO.host}`;
+  document.title = `Blackbox · ${INFO.host}`;
   $("meta").textContent = `${INFO.host} · ${INFO.os} · ${fmtD(INFO.from)} → ${fmtT(INFO.to)}${INFO.incident ? " · " + INFO.incident.kind + ": " + INFO.incident.reason : ""}`;
   if (INFO.verdict) { const v = $("verdict"); v.hidden = false; v.textContent = "Previous boot: " + INFO.verdict.kind; v.title = INFO.verdict.summary; if (!["CleanShutdown", "FirstRun", "CollectorStopped"].includes(INFO.verdict.kind)) v.classList.add("bad"); }
   // Fit the data that exists: an incident window can start before

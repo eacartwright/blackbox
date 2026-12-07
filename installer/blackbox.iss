@@ -1,8 +1,8 @@
-; BlackBox setup. Build with scripts\build-installer.ps1, which compiles the
+; Blackbox setup. Build with scripts\build-installer.ps1, which compiles the
 ; release binaries and passes AppVersion from Cargo.toml.
 ;
 ; Unattended install (e.g. for Intune or a deployment script):
-;   BlackBox-Setup-x.y.z.exe /VERYSILENT /RECIPIENT=age1...
+;   Blackbox-Setup-x.y.z.exe /VERYSILENT /RECIPIENT=age1...
 ; Add /MERGETASKS="!evidence" to leave Windows logging settings alone, or
 ; /TYPE=technician /MERGETASKS="assoc" for the viewer tools only (no
 ; recording) with double-click to open bundles.
@@ -14,18 +14,18 @@
 
 [Setup]
 AppId={{6E3B1F0A-5C2D-4B8E-9A41-B1ACB0C5E7D2}
-AppName=BlackBox
+AppName=Blackbox
 AppVersion={#AppVersion}
-AppVerName=BlackBox {#AppVersion}
-AppPublisher=BlackBox
+AppVerName=Blackbox {#AppVersion}
+AppPublisher=Blackbox
 ; File properties of the setup exe (Details tab); without this the file
 ; version shows 0.0.0.0.
 VersionInfoVersion={#AppVersion}
 VersionInfoProductVersion={#AppVersion}
-VersionInfoProductName=BlackBox
-VersionInfoDescription=BlackBox Setup
-; bbx install expects %ProgramFiles%\BlackBox; keep the folder fixed.
-DefaultDirName={autopf}\BlackBox
+VersionInfoProductName=Blackbox
+VersionInfoDescription=Blackbox Setup
+; bbx install expects %ProgramFiles%\Blackbox; keep the folder fixed.
+DefaultDirName={autopf}\Blackbox
 DisableDirPage=yes
 DisableProgramGroupPage=yes
 PrivilegesRequired=admin
@@ -33,12 +33,12 @@ ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
 MinVersion=10.0
 OutputDir=..\dist
-OutputBaseFilename=BlackBox-Setup-{#AppVersion}
+OutputBaseFilename=Blackbox-Setup-{#AppVersion}
 Compression=lzma2/max
 SolidCompression=yes
 WizardStyle=modern
 SetupIconFile=..\assets\blackbox.ico
-UninstallDisplayName=BlackBox
+UninstallDisplayName=Blackbox
 UninstallDisplayIcon={app}\bbx.exe
 ChangesEnvironment=yes
 ChangesAssociations=yes
@@ -57,7 +57,7 @@ Name: "recorder"; Description: "Recording service and tray icon";  Types: record
 Name: "evidence"; Description: "Configure Windows to keep more evidence (larger event logs, crash dumps, Right Ctrl + Scroll Lock crash for total freezes)"; Components: recorder
 ; Off by default; ticked automatically for "Technician tools only" (CurPageChanged).
 ; Unattended: /MERGETASKS="assoc".
-Name: "assoc"; Description: "Open encrypted BlackBox bundles (.zip.age) by double-clicking them"; Components: tools; Flags: unchecked
+Name: "assoc"; Description: "Open encrypted Blackbox bundles (.zip.age) by double-clicking them"; Components: tools; Flags: unchecked
 
 [Files]
 Source: "{#BinDir}\bbx.exe";       DestDir: "{app}"; Flags: ignoreversion
@@ -68,19 +68,19 @@ Source: "{#BinDir}\bbx-agent.exe"; DestDir: "{app}"; Flags: ignoreversion; Compo
 Root: HKLM; Subkey: "SYSTEM\CurrentControlSet\Control\Session Manager\Environment"; \
   ValueType: expandsz; ValueName: "Path"; ValueData: "{olddata};{app}"; Check: NeedsAddPath(ExpandConstant('{app}'))
 ; Double-click a .zip.age bundle to open it in the viewer (technician PCs).
-Root: HKA; Subkey: "Software\Classes\.age"; ValueType: string; ValueName: ""; ValueData: "BlackBox.Bundle"; Flags: uninsdeletevalue; Tasks: assoc
-Root: HKA; Subkey: "Software\Classes\.age\OpenWithProgids"; ValueType: string; ValueName: "BlackBox.Bundle"; ValueData: ""; Flags: uninsdeletevalue; Tasks: assoc
-Root: HKA; Subkey: "Software\Classes\BlackBox.Bundle"; ValueType: string; ValueName: ""; ValueData: "BlackBox bundle"; Flags: uninsdeletekey; Tasks: assoc
-Root: HKA; Subkey: "Software\Classes\BlackBox.Bundle\DefaultIcon"; ValueType: string; ValueName: ""; ValueData: "{app}\bbx.exe,0"; Tasks: assoc
-Root: HKA; Subkey: "Software\Classes\BlackBox.Bundle\shell\open\command"; ValueType: string; ValueName: ""; ValueData: """{app}\bbx.exe"" view ""%1"" --idle-exit 600"; Tasks: assoc
+Root: HKA; Subkey: "Software\Classes\.age"; ValueType: string; ValueName: ""; ValueData: "Blackbox.Bundle"; Flags: uninsdeletevalue; Tasks: assoc
+Root: HKA; Subkey: "Software\Classes\.age\OpenWithProgids"; ValueType: string; ValueName: "Blackbox.Bundle"; ValueData: ""; Flags: uninsdeletevalue; Tasks: assoc
+Root: HKA; Subkey: "Software\Classes\Blackbox.Bundle"; ValueType: string; ValueName: ""; ValueData: "Blackbox bundle"; Flags: uninsdeletekey; Tasks: assoc
+Root: HKA; Subkey: "Software\Classes\Blackbox.Bundle\DefaultIcon"; ValueType: string; ValueName: ""; ValueData: "{app}\bbx.exe,0"; Tasks: assoc
+Root: HKA; Subkey: "Software\Classes\Blackbox.Bundle\shell\open\command"; ValueType: string; ValueName: ""; ValueData: """{app}\bbx.exe"" view ""%1"" --idle-exit 600"; Tasks: assoc
 
 [Icons]
 ; Starts recording again (UAC prompt if it was stopped) and shows the tray icon.
-Name: "{autoprograms}\BlackBox"; Filename: "{app}\bbx-agent.exe"; Parameters: "--start"; \
-  Comment: "Start recording and show the BlackBox tray icon"; Components: recorder
+Name: "{autoprograms}\Blackbox"; Filename: "{app}\bbx-agent.exe"; Parameters: "--start"; \
+  Comment: "Start recording and show the Blackbox tray icon"; Components: recorder
 ; Asks for a bundle from a client and opens it in the viewer.
-Name: "{autoprograms}\BlackBox Viewer"; Filename: "{app}\bbx.exe"; Parameters: "view --idle-exit 600"; \
-  Comment: "Open a BlackBox bundle from a client"; Components: tools
+Name: "{autoprograms}\Blackbox Viewer"; Filename: "{app}\bbx.exe"; Parameters: "view --idle-exit 600"; \
+  Comment: "Open a Blackbox bundle from a client"; Components: tools
 
 [UninstallDelete]
 Type: files; Name: "{app}\install.log"
@@ -88,7 +88,7 @@ Type: files; Name: "{app}\install.log"
 [Code]
 var
   KeyPage: TInputQueryWizardPage;
-  // An installed BlackBox service existed before this run (upgrade).
+  // An installed Blackbox service existed before this run (upgrade).
   WasRecording: Boolean;
   // The files were replaced and bbx install ran.
   InstallFinished: Boolean;
@@ -189,7 +189,7 @@ begin
   // starts recording again; DeinitializeSetup does if setup stops early.
   if FileExists(ExpandConstant('{app}\bbx.exe')) then
   begin
-    WasRecording := Exec(ExpandConstant('{sys}\sc.exe'), 'query BlackBox', '', SW_HIDE, ewWaitUntilTerminated, Rc) and (Rc = 0);
+    WasRecording := Exec(ExpandConstant('{sys}\sc.exe'), 'query Blackbox', '', SW_HIDE, ewWaitUntilTerminated, Rc) and (Rc = 0);
     Exec(ExpandConstant('{app}\bbx.exe'), 'stop', '', SW_HIDE, ewWaitUntilTerminated, Rc);
   end;
   Exec(ExpandConstant('{sys}\taskkill.exe'), '/IM bbx-agent.exe /F', '', SW_HIDE, ewWaitUntilTerminated, Rc);
@@ -226,11 +226,11 @@ begin
   if Trim(KeyPage.Values[0]) <> '' then
     Args := Args + ' --recipient ' + Trim(KeyPage.Values[0]);
   Log := ExpandConstant('{app}\install.log');
-  WizardForm.StatusLabel.Caption := 'Registering the BlackBox service and starting recording...';
+  WizardForm.StatusLabel.Caption := 'Registering the Blackbox service and starting recording...';
   if not Exec(ExpandConstant('{cmd}'),
       '/c ""' + ExpandConstant('{app}\bbx.exe') + '" ' + Args + ' > "' + Log + '" 2>&1"',
       ExpandConstant('{app}'), SW_HIDE, ewWaitUntilTerminated, Rc) or (Rc <> 0) then
-    SuppressibleMsgBox('BlackBox was copied, but setting up the service failed (code ' + IntToStr(Rc) + ').' + #13#10#13#10 +
+    SuppressibleMsgBox('Blackbox was copied, but setting up the service failed (code ' + IntToStr(Rc) + ').' + #13#10#13#10 +
       'Details are in ' + Log, mbError, MB_OK, IDOK);
 end;
 
@@ -242,9 +242,9 @@ begin
   if CurUninstallStep = usUninstall then
   begin
     Args := 'uninstall';
-    if DirExists(ExpandConstant('{commonappdata}\BlackBox')) and
-       (SuppressibleMsgBox('Also delete everything BlackBox has recorded on this PC?' + #13#10#13#10 +
-          'Choose No to keep the recordings in ' + ExpandConstant('{commonappdata}\BlackBox') + '.',
+    if DirExists(ExpandConstant('{commonappdata}\Blackbox')) and
+       (SuppressibleMsgBox('Also delete everything Blackbox has recorded on this PC?' + #13#10#13#10 +
+          'Choose No to keep the recordings in ' + ExpandConstant('{commonappdata}\Blackbox') + '.',
           mbConfirmation, MB_YESNO or MB_DEFBUTTON2, IDNO) = IDYES) then
       Args := Args + ' --purge';
     // Removes the service, ETW sessions and tray agent before the files go.

@@ -1,4 +1,4 @@
-//! Platform-neutral core of BlackBox: the crash-safe journal, record schema,
+//! Platform-neutral core of Blackbox: the crash-safe journal, record schema,
 //! run marker, configuration, redaction and the shutdown classifier.
 //!
 //! Everything here is pure logic plus file I/O so it can be unit-tested

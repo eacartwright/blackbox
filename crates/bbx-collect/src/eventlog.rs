@@ -1,6 +1,6 @@
 //! Event log collector: push subscriptions to System, Application and a set
 //! of operational channels, resumed from persisted bookmarks so events logged
-//! while BlackBox wasn't running (including during boot) are still captured.
+//! while Blackbox wasn't running (including during boot) are still captured.
 
 use crate::util::{below_normal_priority, from_wide, last_error, truncate, wide};
 use crate::Ctx;
@@ -117,7 +117,7 @@ impl Publishers {
     }
 }
 
-/// The parts of an event's XML that BlackBox keeps.
+/// The parts of an event's XML that Blackbox keeps.
 #[derive(Debug, Default, Clone)]
 pub struct Parsed {
     pub channel: String,

@@ -155,7 +155,7 @@ impl VitalsDetector {
             out.push(("disk_stall".into(), format!("disk latency at or above 1 s for {DISK_SECONDS} s (queue {:.0})", v.disk_q)));
         }
         if jitter_ms >= STARVED_MS {
-            out.push(("system_stall".into(), format!("BlackBox's heartbeat ran {:.1} s late: the whole system stalled", jitter_ms as f64 / 1000.0)));
+            out.push(("system_stall".into(), format!("Blackbox's heartbeat ran {:.1} s late: the whole system stalled", jitter_ms as f64 / 1000.0)));
         }
         out
     }

@@ -31,7 +31,7 @@ pub fn run(stop: Arc<Stop>, system_shutdown: Arc<AtomicBool>, opts: RunOptions) 
     let cfg = Config::load(&paths.config());
     let boot = bootinfo::current();
     let started = Instant::now();
-    log::info!("BlackBox {} starting (boot id {}, profile {})", bbx_core::VERSION, boot.boot_id, cfg.profile);
+    log::info!("Blackbox {} starting (boot id {}, profile {})", bbx_core::VERSION, boot.boot_id, cfg.profile);
 
     let prev = RunState::load(&paths.run_state());
     let jopts = JournalOptions {
@@ -324,7 +324,7 @@ fn prune_all(ctx: &Ctx) {
     if let Some(free) = util::free_disk_bytes(&ctx.paths.root) {
         if free < cfg.min_free_disk_mb * 1048576 {
             scale = 4; // shrink every budget to a quarter until space recovers
-            ctx.status("maintenance", "warn", format!("low disk space ({} MB free); shrinking BlackBox budgets", free / 1048576));
+            ctx.status("maintenance", "warn", format!("low disk space ({} MB free); shrinking Blackbox budgets", free / 1048576));
         }
     }
     let min_ft = now_ft() - cfg.journal_max_days as i64 * 86400 * FT_PER_SEC;
@@ -335,7 +335,8 @@ fn prune_all(ctx: &Ctx) {
     prune_incidents(&ctx.paths.incidents(), cfg.incidents_max_mb * 1048576 / scale);
 }
 
-fn dir_size(p: &std::path::Path) -> u64 {
+/// Total size of the files under `p`, recursively.
+pub fn dir_size(p: &std::path::Path) -> u64 {
     std::fs::read_dir(p)
         .map(|rd| {
             rd.flatten()

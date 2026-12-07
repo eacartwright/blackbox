@@ -1,4 +1,4 @@
-//! Configuration (`%ProgramData%\BlackBox\config.json`). Every field has a
+//! Configuration (`%ProgramData%\Blackbox\config.json`). Every field has a
 //! default, so a partial or missing file is fine.
 
 use serde::{Deserialize, Serialize};

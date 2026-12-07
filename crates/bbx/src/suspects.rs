@@ -324,14 +324,14 @@ pub fn analyze(ds: &Dataset) -> Vec<Suspect> {
         .map(|w| (w[0].0, w[1].0))
         .collect();
     if !stalls.is_empty() || !gaps.is_empty() {
-        let mut ev: Vec<String> = stalls.iter().take(5).map(|(f, h)| format!("{} BlackBox heartbeat {:.1} s late", t(*f), h.jitter_ms as f64 / 1000.0)).collect();
+        let mut ev: Vec<String> = stalls.iter().take(5).map(|(f, h)| format!("{} Blackbox heartbeat {:.1} s late", t(*f), h.jitter_ms as f64 / 1000.0)).collect();
         ev.extend(gaps.iter().take(5).map(|(a, b)| format!("{} .. {}: no heartbeat for {} s", t(*a), t(*b), (b - a) / FT_PER_SEC)));
         let at = stalls.first().map(|x| x.0).or(gaps.first().map(|g| g.0));
         out.push(s(
             75 + at.map(|a| near(ds, a)).unwrap_or(0),
             "hang",
             "Whole-system stalls",
-            "Even BlackBox's own once-a-second heartbeat could not run on time: the whole machine stalled (storage, memory pressure, a driver, or firmware/SMI).",
+            "Even Blackbox's own once-a-second heartbeat could not run on time: the whole machine stalled (storage, memory pressure, a driver, or firmware/SMI).",
             at,
             ev,
         ));

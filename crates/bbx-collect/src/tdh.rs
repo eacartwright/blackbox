@@ -3,7 +3,7 @@
 //! bytes directly, which is much cheaper than formatting through TDH.
 //!
 //! Only flat properties are decoded (no structs or arrays): decoding stops at
-//! the first one it can't handle, which is fine because every field BlackBox
+//! the first one it can't handle, which is fine because every field Blackbox
 //! uses comes before those in the kernel and DNS schemas.
 
 use std::collections::HashMap;

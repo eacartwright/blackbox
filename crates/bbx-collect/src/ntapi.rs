@@ -22,7 +22,7 @@ const SYSTEM_PROCESS_INFORMATION: u32 = 5;
 const SYSTEM_POOLTAG_INFORMATION: u32 = 22;
 const PROCESS_COMMAND_LINE_INFORMATION: u32 = 60;
 
-const _: () = assert!(std::mem::size_of::<usize>() == 8, "BlackBox targets 64-bit Windows");
+const _: () = assert!(std::mem::size_of::<usize>() == 8, "Blackbox targets 64-bit Windows");
 
 /// 8-byte aligned byte buffer.
 struct AlignedBuf(Vec<u64>);

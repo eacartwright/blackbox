@@ -11,10 +11,10 @@ use std::path::{Path, PathBuf};
 use std::str::FromStr;
 
 /// Where `bbx keygen` saves the technician key and where the viewer looks
-/// for it when none is given: %APPDATA%\BlackBox\blackbox-tech.key.
+/// for it when none is given: %APPDATA%\Blackbox\blackbox-tech.key.
 pub fn default_key_path() -> PathBuf {
     let base = std::env::var_os("APPDATA").map(PathBuf::from).unwrap_or_else(|| PathBuf::from("."));
-    base.join("BlackBox").join("blackbox-tech.key")
+    base.join("Blackbox").join("blackbox-tech.key")
 }
 
 /// The public key (`age1...`) of an existing key file.
@@ -33,7 +33,7 @@ pub fn keygen(out: &Path) -> Result<String> {
     let id = age::x25519::Identity::generate();
     let public = id.to_public().to_string();
     let body = format!(
-        "# BlackBox technician key. Keep this file private.\n# public key: {public}\n{}\n",
+        "# Blackbox technician key. Keep this file private.\n# public key: {public}\n{}\n",
         id.to_string().expose_secret()
     );
     std::fs::write(out, body).with_context(|| format!("write {}", out.display()))?;

@@ -1,5 +1,5 @@
 //! System-wide sampler: CPU, commit, memory, pool totals, object counts,
-//! BlackBox's own footprint, and per-tag pool usage (driver leaks).
+//! Blackbox's own footprint, and per-tag pool usage (driver leaks).
 
 use crate::ntapi;
 use crate::util::below_normal_priority;

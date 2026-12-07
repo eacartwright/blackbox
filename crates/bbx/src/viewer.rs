@@ -117,7 +117,7 @@ pub fn serve(ds: Dataset, opts: ViewOptions) -> Result<()> {
     let token = token();
     let st = build_state(ds, &opts.model);
     let url = format!("http://127.0.0.1:{port}/?k={token}");
-    println!("BlackBox viewer for {}", st.ds.source);
+    println!("Blackbox viewer for {}", st.ds.source);
     println!("  {url}");
     println!("Press Ctrl+C to stop.");
     let srv = Arc::new(Srv {
@@ -523,7 +523,7 @@ fn events(ds: &Dataset, names: &HashMap<u32, String>) -> Value {
             RecordType::CollectorStatus => {
                 if let Some(c) = r.parse::<rec::CollectorStatus>() {
                     if c.level != "info" {
-                        out.push(ev(r.ft, "system", 1, format!("BlackBox {}", c.collector), c.message));
+                        out.push(ev(r.ft, "system", 1, format!("Blackbox {}", c.collector), c.message));
                     }
                 }
             }

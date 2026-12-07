@@ -20,11 +20,11 @@ const OAUTH_BETA: &str = "oauth-2025-04-20";
 const MAX_TOKENS: u32 = 64_000;
 const MAX_ATTEMPTS: u32 = 4;
 
-pub const SYSTEM_PROMPT: &str = r#"You are a senior Windows support engineer. You are reading data from BlackBox, a flight recorder that was running on a user's Windows PC when something went wrong (a freeze, crash, black screen, slowdown, unexpected restart, or a moment the user marked).
+pub const SYSTEM_PROMPT: &str = r#"You are a senior Windows support engineer. You are reading data from Blackbox, a diagnostics recorder that was running on a user's Windows PC when something went wrong (a freeze, crash, black screen, slowdown, unexpected restart, or a moment the user marked).
 
 The user message contains a digest of the recording:
 - machine and time window, the moment of interest, and any incident or user note;
-- a verdict on how the previous boot ended (clean shutdown, bugcheck, hang then forced power-off, forced off while Windows was still running, abrupt stop, ...), derived from BlackBox's own heartbeats plus Windows boot records;
+- a verdict on how the previous boot ended (clean shutdown, bugcheck, hang then forced power-off, forced off while Windows was still running, abrupt stop, ...), derived from Blackbox's own heartbeats plus Windows boot records;
 - rule-based suspects: deterministic findings with scores and evidence;
 - disk health (SMART / NVMe health log);
 - a situation report: once-a-second vitals (CPU, commit, free RAM, disk latency and queue, heartbeat lateness, busiest process), top processes, memory and kernel-pool growth, crashed processes with exit codes, slowest disk I/O, network and DNS activity, file and registry writes, and a timeline of events (process starts and exits, Windows event logs, device changes, driver loads, user-session events such as hung windows, the display turning off, UI stalls).
@@ -35,7 +35,7 @@ How to reason:
 - Base every claim on the digest. Quote the times and values you rely on.
 - Separate cause from symptom (a hung app is often a symptom of disk or memory starvation) and correlation from causation.
 - Treat the rule-based suspects as leads to confirm, reject or re-rank, not as conclusions. Say when you disagree and why.
-- Know the recorder's limits: counters are sampled every 1-2 seconds; when the verdict is an abrupt stop, software cannot tell a power loss from an instant total freeze followed by a forced power-off; the detailed kernel trace (black box) is not in the digest, but the technician can open it in the BlackBox viewer, so say which time window and which kind of activity (file, registry, disk, network, process) is worth inspecting there.
+- Know the recorder's limits: counters are sampled every 1-2 seconds; when the verdict is an abrupt stop, software cannot tell a power loss from an instant total freeze followed by a forced power-off; the detailed kernel trace (black box) is not in the digest, but the technician can open it in the Blackbox viewer, so say which time window and which kind of activity (file, registry, disk, network, process) is worth inspecting there.
 - Do not invent driver names, KB numbers or settings that the data does not support. If the evidence is thin, say so plainly and say what would settle it.
 
 Write for an IT technician, in Markdown, with these sections:
@@ -85,7 +85,7 @@ pub fn credentials() -> Result<Credentials> {
     bail!("put your Anthropic API key in {} (or set ANTHROPIC_API_KEY) to use Claude analysis", file.display())
 }
 
-/// %APPDATA%\BlackBox\anthropic.key, next to the technician key. Kept
+/// %APPDATA%\Blackbox\anthropic.key, next to the technician key. Kept
 /// separate from it: the API key gets replaced now and then, the technician
 /// key never may, and that file stays a standard age key file.
 pub fn api_key_path() -> std::path::PathBuf {
@@ -264,9 +264,9 @@ mod tests {
 
     #[test]
     fn api_key_file_skips_comments_and_blanks() {
-        assert_eq!(key_from_text("# Anthropic API key for BlackBox\n\n  sk-ant-abc123  \r\nsecond\n").as_deref(), Some("sk-ant-abc123"));
+        assert_eq!(key_from_text("# Anthropic API key for Blackbox\n\n  sk-ant-abc123  \r\nsecond\n").as_deref(), Some("sk-ant-abc123"));
         assert_eq!(key_from_text("\n# only a comment\n"), None);
-        assert!(api_key_path().ends_with(r"BlackBox\anthropic.key"));
+        assert!(api_key_path().ends_with(r"Blackbox\anthropic.key"));
     }
 
     const SSE: &str = "event: message_start\n\

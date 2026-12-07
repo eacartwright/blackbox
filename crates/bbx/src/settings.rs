@@ -1,5 +1,5 @@
 //! `bbx settings`: the Settings window (plain Win32), opened elevated from the
-//! tray. Edits config.json, whether BlackBox starts with Windows, and
+//! tray. Edits config.json, whether Blackbox starts with Windows, and
 //! restarts recording so changes take effect.
 
 use crate::install;
@@ -29,10 +29,12 @@ const ID_TAB: usize = 900;
 const ID_DEFAULTS: usize = 902;
 const ID_FIELD: usize = 1000;
 const WM_APPLIED: u32 = WM_APP + 1;
+const WM_CLEARED: u32 = WM_APP + 2;
 
 /// Pseudo-keys that aren't in config.json.
 const AUTOSTART: &str = "_autostart";
 const USAGE: &str = "_usage";
+const CLEAR: &str = "_clear";
 
 #[derive(Clone, Copy)]
 enum Kind {
@@ -45,6 +47,8 @@ enum Kind {
     Channels(i32),
     /// Grey explanatory text, this many lines tall.
     Note(i32),
+    /// A push button that acts at once (not part of the saved form).
+    Button,
 }
 
 /// Column: 0 or 1 on a two-column tab, `FULL` across both.
@@ -69,7 +73,7 @@ const PROFILES: &[(&str, &str)] = &[("standard", "Standard"), ("deep", "Deep (mo
 const FIELDS: &[Field] = &[
     // General
     f(0, 0, AUTOSTART, "Start recording when Windows starts (and show the tray icon at sign-in)", "", Kind::Check),
-    f(0, 0, "", "Turned off, BlackBox only records after you start it from the Start menu or the tray icon.", "", Kind::Note(1)),
+    f(0, 0, "", "Turned off, Blackbox only records after you start it from the Start menu or the tray icon.", "", Kind::Note(1)),
     f(0, 0, "profile", "Black-box detail", "", Kind::Choice(PROFILES)),
     f(0, 0, "blackbox_enabled", "Keep the kernel black box (rolling ETW trace for Windows Performance Analyzer)", "", Kind::Check),
     f(0, 0, "hung_window_s", "A window counts as hung after", "seconds", Kind::Num(1, 600)),
@@ -78,13 +82,14 @@ const FIELDS: &[Field] = &[
     f(0, 0, "disk_health_minutes", "Check disk health (SMART, temperature) every", "minutes", Kind::Num(5, 1440)),
     f(0, 0, "", "Saving restarts recording for a few seconds so the changes take effect.", "", Kind::Note(1)),
     // Storage
-    f(1, 0, USAGE, "", "", Kind::Note(2)),
+    f(1, 0, USAGE, "", "", Kind::Note(1)),
+    f(1, 0, CLEAR, "Delete recordings now...", "", Kind::Button),
     f(1, 0, "journal_max_mb", "Journal (the main recording): at most", "MB", Kind::Num(64, 262_144)),
     f(1, 0, "journal_max_days", "Journal: keep at most", "days", Kind::Num(1, 3650)),
     f(1, 0, "blackbox_max_mb", "Black box: at most", "MB", Kind::Num(256, 262_144)),
     f(1, 0, "incidents_max_mb", "Saved incidents: at most", "MB", Kind::Num(64, 262_144)),
     f(1, 0, "min_free_disk_mb", "Shrink all limits to a quarter while the drive has less free than", "MB", Kind::Num(256, 1_048_576)),
-    f(1, 0, "", "Once a limit is reached the oldest data is deleted first, so BlackBox can run for months. \
+    f(1, 0, "", "Once a limit is reached the oldest data is deleted first, so Blackbox can run for months. \
                  The most it can ever use is the sum of these limits plus the packet capture ring.", "", Kind::Note(2)),
     // Screenshots & network
     f(2, 0, "screenshots", "Keep screenshots of the desktop with incidents", "", Kind::Check),
@@ -188,17 +193,7 @@ fn mb(bytes: u64) -> String {
 }
 
 fn dir_size(p: &Path) -> u64 {
-    std::fs::read_dir(p)
-        .map(|rd| {
-            rd.flatten()
-                .map(|e| match e.metadata() {
-                    Ok(m) if m.is_dir() => dir_size(&e.path()),
-                    Ok(m) => m.len(),
-                    Err(_) => 0,
-                })
-                .sum()
-        })
-        .unwrap_or(0)
+    crate::agent::dir_size(p)
 }
 
 fn usage_text(paths: &Paths) -> String {
@@ -278,7 +273,7 @@ pub fn run() -> Result<()> {
         let hwnd = CreateWindowExW(
             WS_EX_CONTROLPARENT,
             class.as_ptr(),
-            w("BlackBox Settings").as_ptr(),
+            w("Blackbox Settings").as_ptr(),
             style,
             CW_USEDEFAULT,
             CW_USEDEFAULT,
@@ -401,6 +396,10 @@ unsafe fn build(hwnd: HWND) -> Result<()> {
                     c.input = mk(WS_EX_CLIENTEDGE, "EDIT", "", style, x, yy + 26, cw, eh, id);
                     26 + eh + 12
                 }
+                Kind::Button => {
+                    c.input = mk(0, "BUTTON", fd.label, WS_TABSTOP, x, yy + 2, 190, 28, id);
+                    ROW + 10
+                }
                 Kind::Note(lines) => {
                     let text = if fd.key == USAGE { usage_text(&paths) } else { fd.label.to_string() };
                     c.label = mk(0, "STATIC", &text, 0, x, yy + 4, cw, lines * LINE + 2, 0);
@@ -443,7 +442,7 @@ unsafe fn build(hwnd: HWND) -> Result<()> {
     SetWindowPos(hwnd, std::ptr::null_mut(), 0, 0, r.right - r.left, r.bottom - r.top, SWP_NOMOVE | SWP_NOZORDER);
     center(hwnd);
 
-    let autostart = install::autostart_enabled().ok_or_else(|| anyhow!("BlackBox is not installed on this PC"))?;
+    let autostart = install::autostart_enabled().ok_or_else(|| anyhow!("Blackbox is not installed on this PC"))?;
     let form = form_from(&load_config_value(&paths), autostart);
     UI.with(|u| u.set(Ui { hwnd, tab, status, save, ctls, notes })).map_err(|_| anyhow!("Settings window built twice"))?;
     SAVED.with(|s| *s.borrow_mut() = form.clone());
@@ -513,7 +512,7 @@ fn fill(form: &Value) {
                         .unwrap_or_default();
                     set_text(c.input, &lines.join("\r\n"));
                 }
-                Kind::Note(_) => {}
+                Kind::Note(_) | Kind::Button => {}
             }
         }
     });
@@ -532,7 +531,7 @@ fn read_form() -> Result<Value, Invalid> {
     for (i, (fd, c)) in FIELDS.iter().zip(&ctls).enumerate() {
         let bad = |why: String| Invalid { index: i, why };
         let v = match fd.kind {
-            Kind::Note(_) => continue,
+            Kind::Note(_) | Kind::Button => continue,
             Kind::Check => Value::Bool(checked(c.input)),
             Kind::Num(lo, hi) => {
                 let t = get_text(c.input);
@@ -604,7 +603,7 @@ fn save() {
             set_status("");
             focus_field(e.index);
             let hwnd = ui(|st| st.hwnd).unwrap_or(std::ptr::null_mut());
-            unsafe { MessageBoxW(hwnd, w(&e.why).as_ptr(), w("BlackBox Settings").as_ptr(), MB_OK | MB_ICONWARNING) };
+            unsafe { MessageBoxW(hwnd, w(&e.why).as_ptr(), w("Blackbox Settings").as_ptr(), MB_OK | MB_ICONWARNING) };
             return;
         }
     };
@@ -672,6 +671,55 @@ fn restart_recording() {
     });
 }
 
+/// "Delete recordings now...": confirm, then clear off the UI thread
+/// (recording stops for a few seconds while the files are deleted).
+fn clear_recordings(hwnd: HWND) {
+    if busy() {
+        return;
+    }
+    let size = install::recordings_size(&Paths::from_env());
+    let text = format!(
+        "Delete everything Blackbox has recorded on this PC so far ({})?\n\n\
+         This includes saved incidents. Recording carries on from now, and your settings are kept.\n\n\
+         This can't be undone.",
+        mb(size)
+    );
+    let r = unsafe { MessageBoxW(hwnd, w(&text).as_ptr(), w("Delete recordings").as_ptr(), MB_YESNO | MB_ICONWARNING | MB_DEFBUTTON2) };
+    if r != IDYES {
+        return;
+    }
+    let Some(save) = ui(|st| st.save) else { return };
+    BUSY.with(|b| b.set(true));
+    unsafe { EnableWindow(save, 0) };
+    set_status("Deleting recordings...");
+    let h = hwnd as isize;
+    std::thread::spawn(move || {
+        let msg = match install::clear_recordings() {
+            Ok((freed, 0)) => format!("Deleted {} of recordings. Recording carries on.", mb(freed)),
+            Ok((freed, failed)) => format!("Deleted {}; {failed} file(s) were in use and will be pruned later.", mb(freed)),
+            Err(e) => format!("Not fully deleted: {e:#}"),
+        };
+        *CLEAR_RESULT.lock().unwrap() = Some(msg);
+        unsafe { PostMessageW(h as HWND, WM_CLEARED, 0, 0) };
+    });
+}
+
+static CLEAR_RESULT: std::sync::Mutex<Option<String>> = std::sync::Mutex::new(None);
+
+fn cleared() {
+    BUSY.with(|b| b.set(false));
+    let msg = CLEAR_RESULT.lock().unwrap().take().unwrap_or_default();
+    let usage = usage_text(&Paths::from_env());
+    let i = FIELDS.iter().position(|fd| fd.key == USAGE);
+    ui(|st| unsafe {
+        EnableWindow(st.save, 1);
+        if let Some(i) = i {
+            set_text(st.ctls[i].label, &usage);
+        }
+    });
+    set_status(&msg);
+}
+
 static RESTART_ERROR: std::sync::Mutex<Option<String>> = std::sync::Mutex::new(None);
 
 fn applied(ok: bool) {
@@ -687,12 +735,12 @@ fn applied(ok: bool) {
 
 fn close(hwnd: HWND) {
     if busy() {
-        set_status("Please wait: recording is restarting.");
+        set_status("Please wait: Blackbox is restarting recording.");
         return;
     }
     if dirty() {
         let r = unsafe {
-            MessageBoxW(hwnd, w("Discard the changes you haven't saved?").as_ptr(), w("BlackBox Settings").as_ptr(), MB_YESNO | MB_ICONQUESTION | MB_DEFBUTTON2)
+            MessageBoxW(hwnd, w("Discard the changes you haven't saved?").as_ptr(), w("Blackbox Settings").as_ptr(), MB_YESNO | MB_ICONQUESTION | MB_DEFBUTTON2)
         };
         if r != IDYES {
             return;
@@ -717,6 +765,7 @@ unsafe extern "system" fn wndproc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) 
                     fill(&form);
                     set_status("Defaults filled in (technician keys kept). Save to keep them.");
                 }
+                id if FIELDS.get(id.wrapping_sub(ID_FIELD)).is_some_and(|fd| fd.key == CLEAR) => clear_recordings(hwnd),
                 _ => {}
             }
             0
@@ -738,6 +787,10 @@ unsafe extern "system" fn wndproc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) 
         }
         WM_APPLIED => {
             applied(wp != 0);
+            0
+        }
+        WM_CLEARED => {
+            cleared();
             0
         }
         WM_CLOSE => {

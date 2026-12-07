@@ -1,4 +1,4 @@
-"""Draw the BlackBox icons and write them as multi-size .ico files.
+"""Draw the Blackbox icons and write them as multi-size .ico files.
 
     python assets/make_icons.py
 

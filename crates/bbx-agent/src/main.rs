@@ -1,4 +1,4 @@
-//! bbx-agent: BlackBox's eyes inside each interactive session.
+//! bbx-agent: Blackbox's eyes inside each interactive session.
 //!
 //! Runs as the signed-in user (started at logon), shows a tray icon, and
 //! reports what the SYSTEM service can't see: hung windows, the display
@@ -110,8 +110,8 @@ fn main() {
             unsafe {
                 MessageBoxW(
                     std::ptr::null_mut(),
-                    wide(&format!("BlackBox could not start recording: {why}.")).as_ptr(),
-                    wide("BlackBox").as_ptr(),
+                    wide(&format!("Blackbox could not start recording: {why}.")).as_ptr(),
+                    wide("Blackbox").as_ptr(),
                     MB_OK | MB_ICONWARNING,
                 );
             }
@@ -144,7 +144,7 @@ fn main() {
         RegisterClassExW(&wc);
         // A hidden top-level window (not message-only: those miss broadcast
         // messages like WM_DISPLAYCHANGE and TaskbarCreated).
-        let hwnd = CreateWindowExW(0, class.as_ptr(), wide("BlackBox Agent").as_ptr(), WS_OVERLAPPED, 0, 0, 0, 0, std::ptr::null_mut(), std::ptr::null_mut(), hinst, std::ptr::null());
+        let hwnd = CreateWindowExW(0, class.as_ptr(), wide("Blackbox Agent").as_ptr(), WS_OVERLAPPED, 0, 0, 0, 0, std::ptr::null_mut(), std::ptr::null_mut(), hinst, std::ptr::null());
         if hwnd.is_null() {
             return;
         }
@@ -187,8 +187,8 @@ fn main() {
 }
 
 /// Tray tooltip text (max 127 characters).
-const TIP_RECORDING: &str = "BlackBox is ON";
-const TIP_STOPPED: &str = "BlackBox is OFF";
+const TIP_RECORDING: &str = "Blackbox is ON";
+const TIP_STOPPED: &str = "Blackbox is OFF";
 
 fn icon_data(hwnd: HWND) -> NOTIFYICONDATAW {
     let mut nid: NOTIFYICONDATAW = unsafe { std::mem::zeroed() };
@@ -247,7 +247,7 @@ fn remove_tray(hwnd: HWND) {
     unsafe { Shell_NotifyIconW(NIM_DELETE, &nid) };
 }
 
-/// The BlackBox icon at notification size (the big icon in the toast).
+/// The Blackbox icon at notification size (the big icon in the toast).
 fn balloon_icon() -> HICON {
     unsafe {
         let (cx, cy) = (GetSystemMetrics(SM_CXICON), GetSystemMetrics(SM_CYICON));
@@ -295,7 +295,7 @@ fn show_menu(hwnd: HWND) {
             AppendMenuW(menu, MF_STRING, CMD_SETTINGS, wide("Settings…").as_ptr());
         }
         AppendMenuW(menu, MF_SEPARATOR, 0, std::ptr::null());
-        AppendMenuW(menu, MF_STRING, CMD_ABOUT, wide("About BlackBox").as_ptr());
+        AppendMenuW(menu, MF_STRING, CMD_ABOUT, wide("About Blackbox").as_ptr());
         AppendMenuW(menu, MF_STRING, CMD_EXIT, wide("Exit…").as_ptr());
         let mut pt = POINT { x: 0, y: 0 };
         GetCursorPos(&mut pt);
@@ -306,13 +306,13 @@ fn show_menu(hwnd: HWND) {
             CMD_MARK => mark(),
             CMD_SETTINGS => {
                 if !service::run_elevated(hwnd, "settings") {
-                    balloon(hwnd, "BlackBox", "Not opened: administrator approval is needed to change settings.");
+                    balloon(hwnd, "Blackbox", "Not opened: administrator approval is needed to change settings.");
                 }
             }
             CMD_TOGGLE => {
                 let verb = if service::running() == Some(true) { "stop" } else { "start" };
                 if !service::run_elevated(hwnd, verb) {
-                    balloon(hwnd, "BlackBox", "Not changed: administrator approval is needed to stop or start recording.");
+                    balloon(hwnd, "Blackbox", "Not changed: administrator approval is needed to stop or start recording.");
                 }
             }
             CMD_EXIT => exit(hwnd),
@@ -321,8 +321,8 @@ fn show_menu(hwnd: HWND) {
             CMD_ABOUT => {
                 MessageBoxW(
                     hwnd,
-                    wide("BlackBox records what this PC is doing so that freezes, crashes and slowdowns can be investigated afterwards.\n\nIf something goes wrong, use \"Capture Incident\" (or press Ctrl+Alt+Shift+B) right away. Your IT support will be able to see what happened just before.").as_ptr(),
-                    wide("BlackBox").as_ptr(),
+                    wide("Blackbox records what this PC is doing so that freezes, crashes and slowdowns can be investigated afterwards.\n\nIf something goes wrong, use \"Capture Incident\" (or press Ctrl+Alt+Shift+B) right away. Your IT support will be able to see what happened just before.").as_ptr(),
+                    wide("Blackbox").as_ptr(),
                     MB_OK | MB_ICONINFORMATION,
                 );
             }
@@ -337,8 +337,8 @@ fn exit(hwnd: HWND) {
     unsafe {
         let ok = MessageBoxW(
             hwnd,
-            wide("Stop recording and close BlackBox?\n\nProblems that happen from now on will not be captured. BlackBox starts again the next time this PC restarts, or open BlackBox from the Start menu.").as_ptr(),
-            wide("Exit BlackBox").as_ptr(),
+            wide("Stop recording and close Blackbox?\n\nProblems that happen from now on will not be captured. Blackbox starts again the next time this PC restarts, or open Blackbox from the Start menu.").as_ptr(),
+            wide("Exit Blackbox").as_ptr(),
             MB_YESNO | MB_ICONQUESTION | MB_DEFBUTTON2,
         );
         if ok != IDYES {
@@ -349,7 +349,7 @@ fn exit(hwnd: HWND) {
         // Waiting blocks our message loop; don't log that as a desktop stall.
         with_agent(|a| a.quiet_until = Instant::now() + Duration::from_secs(90));
         if let Err(why) = service::run_elevated_wait(hwnd, "stop", 60_000) {
-            balloon(hwnd, "BlackBox is still running", &format!("Not stopped: {why}."));
+            balloon(hwnd, "Blackbox is still running", &format!("Not stopped: {why}."));
             return;
         }
     }
@@ -368,7 +368,7 @@ fn view_recordings(hwnd: HWND) {
     // Runs hidden; it quits 10 minutes after the browser page closes.
     let args = format!("view --local --idle-exit 600 --url-file \"{}\"", file.display());
     if !service::run_elevated(hwnd, &args) {
-        balloon(hwnd, "BlackBox", "Not opened: administrator approval is needed to view the recordings.");
+        balloon(hwnd, "Blackbox", "Not opened: administrator approval is needed to view the recordings.");
         return;
     }
     let hwnd_v = hwnd as isize;
@@ -398,7 +398,7 @@ fn view_ready(hwnd: HWND) {
         } else if text == "EMPTY" {
             MessageBoxW(
                 hwnd,
-                wide("BlackBox hasn't recorded anything on this PC yet.\n\nIt starts recording as soon as it's installed; try again in a minute.").as_ptr(),
+                wide("Blackbox hasn't recorded anything on this PC yet.\n\nIt starts recording as soon as it's installed; try again in a minute.").as_ptr(),
                 wide("View recordings").as_ptr(),
                 MB_OK | MB_ICONINFORMATION,
             );
@@ -444,7 +444,7 @@ fn send_to_technician(hwnd: HWND) {
     let ok = unsafe {
         MessageBoxW(
             hwnd,
-            wide("Save what BlackBox recorded so your IT support can look at it?\n\nThis saves the most recent incident (or, if there isn't one from today, the last 30 minutes) as a file on your Desktop. Send that file to your IT support by email or file sharing.\n\nIt can take a minute and the file may be large.").as_ptr(),
+            wide("Save what Blackbox recorded so your IT support can look at it?\n\nThis saves the most recent incident (or, if there isn't one from today, the last 30 minutes) as a file on your Desktop. Send that file to your IT support by email or file sharing.\n\nIt can take a minute and the file may be large.").as_ptr(),
             wide("Send to technician").as_ptr(),
             MB_YESNO | MB_ICONQUESTION,
         )
@@ -453,8 +453,8 @@ fn send_to_technician(hwnd: HWND) {
         return;
     }
     let computer = std::env::var("COMPUTERNAME").unwrap_or_else(|_| "PC".into());
-    let base = desktop_dir().join(format!("BlackBox-{computer}-{}.zip", local_stamp()));
-    balloon(hwnd, "BlackBox: saving", "Saving the recording to your Desktop. This can take a minute.");
+    let base = desktop_dir().join(format!("Blackbox-{computer}-{}.zip", local_stamp()));
+    balloon(hwnd, "Blackbox: saving", "Saving the recording to your Desktop. This can take a minute.");
     let hwnd_v = hwnd as isize;
     std::thread::spawn(move || {
         let hwnd = hwnd_v as HWND;
@@ -473,10 +473,10 @@ fn export_done(hwnd: HWND) {
     match EXPORT_RESULT.lock().unwrap().take() {
         Some(Ok(path)) => {
             let name = path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
-            balloon(hwnd, "BlackBox: saved to your Desktop", &format!("{name}\nSend this file to your IT support."));
+            balloon(hwnd, "Blackbox: saved to your Desktop", &format!("{name}\nSend this file to your IT support."));
             std::process::Command::new("explorer.exe").arg(format!("/select,{}", path.display())).spawn().ok();
         }
-        Some(Err(why)) => balloon(hwnd, "BlackBox: not saved", &format!("The recording was not saved: {why}.")),
+        Some(Err(why)) => balloon(hwnd, "Blackbox: not saved", &format!("The recording was not saved: {why}.")),
         None => {}
     }
 }
@@ -492,7 +492,7 @@ fn mark() {
             a.screens.capture(a.settings.screenshot_width, a.settings.screenshot_frames);
             a.out.write_shots("mark", &a.screens);
         }
-        balloon(a.hwnd, "BlackBox: saved", "Thanks. What the PC was doing just before now has been saved for your IT support.");
+        balloon(a.hwnd, "Blackbox: saved", "Thanks. What the PC was doing just before now has been saved for your IT support.");
     });
 }
 
@@ -513,9 +513,9 @@ fn on_tick() {
         if now_running.is_some() && now_running != a.service_running {
             if a.service_running.is_some() {
                 let (title, text) = if now_running == Some(true) {
-                    ("BlackBox: recording", "BlackBox is recording again.")
+                    ("Blackbox: recording", "Blackbox is recording again.")
                 } else {
-                    ("BlackBox: stopped", "BlackBox has stopped recording. Problems from now on will not be captured.")
+                    ("Blackbox: stopped", "Blackbox has stopped recording. Problems from now on will not be captured.")
                 };
                 balloon(a.hwnd, title, text);
             }

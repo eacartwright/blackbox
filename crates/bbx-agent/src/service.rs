@@ -1,4 +1,4 @@
-//! The BlackBox service as seen from the user's session: is it running, and
+//! The Blackbox service as seen from the user's session: is it running, and
 //! ask an administrator (UAC) to stop or start it.
 
 use crate::wide;
@@ -17,7 +17,7 @@ pub fn running() -> Option<bool> {
         if scm.is_null() {
             return None;
         }
-        let svc = OpenServiceW(scm, wide("BlackBox").as_ptr(), SERVICE_QUERY_STATUS);
+        let svc = OpenServiceW(scm, wide("Blackbox").as_ptr(), SERVICE_QUERY_STATUS);
         if svc.is_null() {
             CloseServiceHandle(scm);
             return None;

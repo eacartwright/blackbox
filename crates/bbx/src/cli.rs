@@ -16,7 +16,7 @@ use std::sync::{Arc, OnceLock};
 fn paths_readable() -> Result<Paths> {
     let p = Paths::from_env();
     if !p.root.exists() {
-        bail!("no BlackBox data at {} (is it installed?)", p.root.display());
+        bail!("no Blackbox data at {} (is it installed?)", p.root.display());
     }
     if std::fs::read_dir(p.journal()).is_err() {
         bail!("cannot read {} — run this from an elevated (Administrator) prompt", p.journal().display());
@@ -56,7 +56,7 @@ pub fn run_console(verbose: bool, for_secs: Option<u64>) -> Result<()> {
 // ---------------------------------------------------------------- status
 
 pub fn status() -> Result<()> {
-    println!("BlackBox {}", bbx_core::VERSION);
+    println!("Blackbox {}", bbx_core::VERSION);
     let svc = service_state();
     println!("  Service:        {svc}");
     match crate::install::autostart_enabled() {
@@ -124,6 +124,32 @@ pub fn status() -> Result<()> {
     }
     let incidents = std::fs::read_dir(paths.incidents()).map(|d| d.count()).unwrap_or(0);
     println!("  Incidents:      {incidents} saved in {}", paths.incidents().display());
+    Ok(())
+}
+
+/// `bbx clear`: delete everything recorded so far, after confirming.
+pub fn clear(yes: bool) -> Result<()> {
+    let paths = Paths::from_env();
+    let size = crate::install::recordings_size(&paths);
+    if !yes {
+        print!(
+            "Delete everything Blackbox has recorded on this PC so far ({} MB)? Recording carries on from now.\n\
+             This can't be undone. Type yes to delete: ",
+            size / 1048576
+        );
+        std::io::Write::flush(&mut std::io::stdout())?;
+        let mut answer = String::new();
+        std::io::stdin().read_line(&mut answer)?;
+        if !answer.trim().eq_ignore_ascii_case("yes") {
+            println!("Nothing deleted.");
+            return Ok(());
+        }
+    }
+    let (freed, failed) = crate::install::clear_recordings()?;
+    println!("Deleted {} MB of recordings.", freed / 1048576);
+    if failed > 0 {
+        println!("{failed} file(s) could not be deleted (in use?); they'll be pruned as usual.");
+    }
     Ok(())
 }
 
@@ -277,7 +303,7 @@ pub fn mark(note: &str) -> Result<()> {
     let path = dir.join(format!("mark-{}-{}.json", now_ft(), std::process::id()));
     std::fs::write(&path, serde_json::to_vec(&body)?).with_context(|| format!("writing {}", path.display()))?;
     println!("Marked at {}.", fmt_local(now_ft()));
-    println!("BlackBox will keep the black-box recording from the last few minutes together with this note.");
+    println!("Blackbox will keep the black-box recording from the last few minutes together with this note.");
     Ok(())
 }
 

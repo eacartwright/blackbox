@@ -3,7 +3,7 @@ name = "bbx"
 version.workspace = true
 edition.workspace = true
 publish.workspace = true
-description = "BlackBox flight recorder for Windows: service and CLI"
+description = "Blackbox for Windows: service and CLI"
 
 [[bin]]
 name = "bbx"
@@ -36,5 +36,5 @@ winresource.workspace = true
 
 # Shown in Task Manager and the file's Properties > Details.
 [package.metadata.winresource]
-ProductName = "BlackBox"
-FileDescription = "BlackBox flight recorder"
+ProductName = "Blackbox"
+FileDescription = "Blackbox"

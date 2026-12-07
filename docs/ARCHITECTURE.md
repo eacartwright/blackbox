@@ -1,6 +1,6 @@
-# BlackBox — architecture
+# Blackbox — architecture
 
-BlackBox is a flight recorder for Windows. It is installed on a problem machine,
+Blackbox records what a Windows PC is doing. It is installed on a problem machine,
 records continuously with a small, fixed resource budget, and answers the
 question technicians actually get asked: **"it locked up at 4:30 — what was the
 machine doing just before?"**
@@ -30,7 +30,7 @@ screens, bugchecks, collector crashes and pulled power cords.
 
 - No kernel driver. Everything uses supported user-mode interfaces (ETW, NT
   query APIs, PDH, Config Manager, the event log). This avoids driver signing,
-  and a bug in BlackBox can never bugcheck the client.
+  and a bug in Blackbox can never bugcheck the client.
 - Not a security product. It records security-relevant data, but it isn't
   designed to resist a hostile administrator.
 
@@ -56,7 +56,7 @@ screens, bugchecks, collector crashes and pulled power cords.
  └──────────────────────────────────────────────┘     └─────────────────────┘
           │ writes
           ▼
- %ProgramData%\BlackBox\
+ %ProgramData%\Blackbox\
    journal\     summary tier — crash-safe append-only segments
    blackbox\    detail tier — ETW .etl segments written by the kernel
    incidents\   saved windows around triggers (hard links + exports)
@@ -75,7 +75,7 @@ language-neutral.
 
 ### Tier 1 — the black box (high detail, fixed budget)
 
-An ETW session that the **kernel writes directly to disk**. BlackBox never
+An ETW session that the **kernel writes directly to disk**. Blackbox never
 parses it while recording, which is why Procmon-level detail costs almost
 nothing.
 
@@ -128,7 +128,7 @@ safety (section 4). Roughly 50–150 MB per day before compression and
 | `EventLog` | push | System (all), Application (warnings and up plus hangs/WER), and ~15 operational channels (Task Scheduler, Kernel-PnP, Storport, Defender, Windows Update, WLAN, thermal, Resource-Exhaustion…) with rendered message and event data |
 | `ShutdownVerdict` | once per boot | how the previous boot ended (section 5) |
 | `Incident`, `Note` | on trigger | incident markers and user-supplied notes |
-| `CollectorStatus` | on change | collector errors, dropped events, budget actions; BlackBox reports on itself |
+| `CollectorStatus` | on change | collector errors, dropped events, budget actions; Blackbox reports on itself |
 
 The live ETW consumer (below) adds `NetFlows`, `DnsQueries`, `DiskActivity`,
 `FileActivity`, `RegistryActivity` and `DriverLoad`, and exact
@@ -136,7 +136,7 @@ The live ETW consumer (below) adds `NetFlows`, `DnsQueries`, `DiskActivity`,
 
 ### Live ETW consumer (phase 2)
 
-A second kernel session, `BlackBox-Live`, runs in real-time mode and is
+A second kernel session, `Blackbox-Live`, runs in real-time mode and is
 decoded inside the service. TDH (Windows' event schema API) is consulted
 once per event type to learn property names, types and lengths; after that
 each event is decoded by reading its bytes directly. Events that aren't used
@@ -320,7 +320,7 @@ the technician key) or, with `--local`, straight from the journal.
   Content-Security-Policy, and everything from the bundle is rendered as
   text. It has stacked charts (CPU, commit, free RAM, disk latency,
   network, GPU, heartbeat lateness), event lanes (incidents, event logs,
-  user session, processes, devices, BlackBox) with drag-to-zoom, a
+  user session, processes, devices, Blackbox) with drag-to-zoom, a
   playhead and timed playback, the suspects list, and tabs for the moment
   under the playhead, the filterable timeline, black-box rows, screenshots,
   Claude analysis and the text report.
@@ -406,7 +406,7 @@ because Windows writes Kernel-Power 41 a little after boot.
 | Verdict | Meaning |
 |---|---|
 | `CleanShutdown` | Orderly shutdown or restart (with the 1074 initiator if known). |
-| `CollectorStopped` / `CollectorCrashed` | Same boot; BlackBox stopped or died but Windows kept running. |
+| `CollectorStopped` / `CollectorCrashed` | Same boot; Blackbox stopped or died but Windows kept running. |
 | `Bugcheck` | BSOD; stop code and parameters, plus the dump path. |
 | `HangThenForcedOff` | Heartbeats stopped at T1 and the power button was held at T2 > T1. **The whole OS was frozen.** |
 | `ForcedOffWhileAlive` | The power button was held while heartbeats were still regular. **Windows was running**, so suspect the display, GPU, input or a single app: the "it just goes black" class. |
@@ -442,7 +442,7 @@ behind it, so a technician can check its reasoning.
   accurate under load.
 - Disk budget (defaults, configurable): journal 1.5 GB, black box 2 GB,
   incidents 1.5 GB.
-- BlackBox measures its own CPU, memory and I/O in every `SystemSample`, so
+- Blackbox measures its own CPU, memory and I/O in every `SystemSample`, so
   its overhead can always be checked from the data.
 - Measured (phase 1, release build, Windows 11 25H2, 60 s run, black box not
   included): 0.10% average CPU (0.19% peak), 11.8 MB private memory, 22 MB
@@ -457,7 +457,7 @@ Command lines, file paths, DNS names and (later) screenshots are sensitive.
 
 - Redaction rules run before anything is written: argument patterns such as
   `password=`, `/p:`, bearer tokens and connection strings.
-- `%ProgramData%\BlackBox` gets an exact, protected DACL (SYSTEM and
+- `%ProgramData%\Blackbox` gets an exact, protected DACL (SYSTEM and
   Administrators only) on every install, which also removes entries added by
   hand; everything below inherits it. Exceptions: `triggers\`, where users
   may create files, and `public\`, which users may read.

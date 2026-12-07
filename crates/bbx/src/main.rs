@@ -1,4 +1,4 @@
-//! bbx — BlackBox flight recorder for Windows.
+//! bbx — Blackbox for Windows.
 
 mod agent;
 mod ai;
@@ -20,7 +20,7 @@ use anyhow::Result;
 use clap::{Parser, Subcommand};
 
 #[derive(Parser)]
-#[command(name = "bbx", version, about = "BlackBox: a flight recorder for Windows", long_about = None)]
+#[command(name = "bbx", version, about = "Blackbox: records what a Windows PC is doing, to diagnose freezes and crashes", long_about = None)]
 struct Args {
     #[command(subcommand)]
     cmd: Cmd,
@@ -28,7 +28,7 @@ struct Args {
 
 #[derive(Subcommand)]
 enum Cmd {
-    /// Install (or update) and start the BlackBox service. Run elevated.
+    /// Install (or update) and start the Blackbox service. Run elevated.
     Install {
         /// Black-box detail: "standard" (default) or "deep".
         #[arg(long)]
@@ -48,11 +48,18 @@ enum Cmd {
     Stop,
     /// Start recording again. Run elevated.
     Start,
-    /// Show or change whether BlackBox starts with Windows (the service and
+    /// Show or change whether Blackbox starts with Windows (the service and
     /// the tray icon). Changing it needs an elevated prompt.
     Autostart {
         #[arg(value_parser = ["on", "off"])]
         state: Option<String>,
+    },
+    /// Delete everything recorded so far (journal, black box, incidents) and
+    /// keep recording from now on. Settings are kept. Run elevated.
+    Clear {
+        /// Don't ask for confirmation.
+        #[arg(long)]
+        yes: bool,
     },
     /// Open the Settings window. Run elevated (the tray's Settings… does).
     Settings,
@@ -139,7 +146,7 @@ enum Cmd {
         recipients: Vec<String>,
     },
     /// Create a technician key pair for encrypted bundles.
-    /// Saved in %APPDATA%\BlackBox, where `view` and `decrypt` find it.
+    /// Saved in %APPDATA%\Blackbox, where `view` and `decrypt` find it.
     Keygen {
         /// Save the key somewhere else instead.
         #[arg(short, long)]
@@ -263,8 +270,8 @@ enum BlackboxCmd {
 /// The Windows "Open" dialog, for a bundle from a client.
 fn pick_bundle() -> Option<std::path::PathBuf> {
     use windows_sys::Win32::UI::Controls::Dialogs::{GetOpenFileNameW, OFN_FILEMUSTEXIST, OFN_PATHMUSTEXIST, OPENFILENAMEW};
-    let filter: Vec<u16> = "BlackBox bundles (*.zip.age, *.zip)\0*.age;*.zip\0All files\0*.*\0\0".encode_utf16().collect();
-    let title: Vec<u16> = "Open a BlackBox bundle\0".encode_utf16().collect();
+    let filter: Vec<u16> = "Blackbox bundles (*.zip.age, *.zip)\0*.age;*.zip\0All files\0*.*\0\0".encode_utf16().collect();
+    let title: Vec<u16> = "Open a Blackbox bundle\0".encode_utf16().collect();
     let mut buf = vec![0u16; 4096];
     let mut ofn: OPENFILENAMEW = unsafe { std::mem::zeroed() };
     ofn.lStructSize = std::mem::size_of::<OPENFILENAMEW>() as u32;
@@ -289,7 +296,7 @@ fn load(src: &Source) -> Result<dataset::Dataset> {
         let to = (at + src.after as i64 * 60 * FT_PER_SEC).min(now_ft());
         return dataset::Dataset::open_local(&paths, from, to, at);
     }
-    // No bundle given (the Start menu "BlackBox Viewer"): ask for one.
+    // No bundle given (the Start menu "Blackbox Viewer"): ask for one.
     let picked = if src.bundle.is_none() { pick_bundle() } else { None };
     let b = src.bundle.as_ref().or(picked.as_ref()).ok_or_else(|| anyhow::anyhow!("no bundle chosen: give a bundle path, or --local"))?;
     let ds = dataset::Dataset::open_bundle(b, src.identity.as_deref())?;
@@ -310,6 +317,7 @@ fn main() {
         Cmd::Stop => install::stop_recording(),
         Cmd::Start => install::start_recording(),
         Cmd::Settings => settings::run(),
+        Cmd::Clear { yes } => cli::clear(yes),
         Cmd::Autostart { state } => install::autostart(state.map(|s| s == "on")),
         Cmd::Status => cli::status(),
         Cmd::Run { verbose, for_secs } => cli::run_console(verbose, for_secs),

@@ -1,4 +1,4 @@
-//! Data directory layout. Root is `%ProgramData%\BlackBox`, overridable
+//! Data directory layout. Root is `%ProgramData%\Blackbox`, overridable
 //! with the `BBX_ROOT` environment variable (tests, console runs).
 
 use std::path::PathBuf;
@@ -16,7 +16,7 @@ impl Paths {
         let base = std::env::var_os("ProgramData")
             .map(PathBuf::from)
             .unwrap_or_else(|| PathBuf::from(r"C:\ProgramData"));
-        Self { root: base.join("BlackBox") }
+        Self { root: base.join("Blackbox") }
     }
 
     pub fn at(root: impl Into<PathBuf>) -> Self {

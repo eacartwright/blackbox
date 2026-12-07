@@ -125,7 +125,7 @@ impl Dataset {
             path.to_path_buf()
         };
         let f = std::fs::File::open(&zip_path).with_context(|| format!("open {}", zip_path.display()))?;
-        let mut z = zip::ZipArchive::new(f).with_context(|| format!("{} is not a BlackBox bundle (zip)", path.display()))?;
+        let mut z = zip::ZipArchive::new(f).with_context(|| format!("{} is not a Blackbox bundle (zip)", path.display()))?;
 
         let read_text = |z: &mut zip::ZipArchive<std::fs::File>, name: &str| -> Option<String> {
             let mut e = z.by_name(name).ok()?;

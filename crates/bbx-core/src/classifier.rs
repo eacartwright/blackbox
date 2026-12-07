@@ -153,7 +153,7 @@ fn stress_reasons(tail: &[HeartbeatPoint]) -> Vec<String> {
         why.push(format!("disk latency reached {disk:.0} ms"));
     }
     if jitter >= STRESS_JITTER_MS as f64 {
-        why.push(format!("BlackBox's own heartbeat ran {:.1} s late (the system was stalling)", jitter / 1000.0));
+        why.push(format!("Blackbox's own heartbeat ran {:.1} s late (the system was stalling)", jitter / 1000.0));
     }
     why
 }
@@ -192,7 +192,7 @@ pub fn classify(input: &ClassifierInput) -> Verdict {
     let Some(prev) = &input.prev else {
         v.kind = VerdictKind::FirstRun;
         v.confidence = Confidence::High;
-        v.summary = "First run of BlackBox on this machine; nothing to compare against.".into();
+        v.summary = "First run of Blackbox on this machine; nothing to compare against.".into();
         return v;
     };
 
@@ -201,11 +201,11 @@ pub fn classify(input: &ClassifierInput) -> Verdict {
         if prev.clean_stop {
             v.kind = VerdictKind::CollectorStopped;
             v.confidence = Confidence::High;
-            v.summary = "BlackBox was stopped and restarted; Windows itself did not restart.".into();
+            v.summary = "Blackbox was stopped and restarted; Windows itself did not restart.".into();
         } else {
             v.kind = VerdictKind::CollectorCrashed;
             v.confidence = Confidence::High;
-            v.summary = "The BlackBox service ended unexpectedly while Windows kept running \
+            v.summary = "The Blackbox service ended unexpectedly while Windows kept running \
                          (crash or killed). If the black box was running, it kept recording through the gap."
                 .into();
         }
@@ -224,7 +224,7 @@ pub fn classify(input: &ClassifierInput) -> Verdict {
     let collector_was_off = prev.clean_stop; // stopped manually, then Windows restarted
     if collector_was_off {
         v.details.push(
-            "BlackBox had been stopped before this restart, so the last minutes before it are not recorded."
+            "Blackbox had been stopped before this restart, so the last minutes before it are not recorded."
                 .into(),
         );
     }
@@ -257,7 +257,7 @@ pub fn classify(input: &ClassifierInput) -> Verdict {
         v.kind = VerdictKind::CleanShutdown;
         v.confidence = Confidence::Medium;
         v.summary = format!(
-            "Requested shutdown/restart, but BlackBox did not get to record its own stop. {}",
+            "Requested shutdown/restart, but Blackbox did not get to record its own stop. {}",
             ev.user1074.as_deref().unwrap_or("")
         );
         return v;

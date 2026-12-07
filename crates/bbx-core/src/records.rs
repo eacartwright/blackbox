@@ -177,7 +177,7 @@ pub struct SystemSample {
     pub handles: u32,
     pub processes: u32,
     pub threads: u32,
-    /// BlackBox's own footprint, so its overhead is always auditable.
+    /// Blackbox's own footprint, so its overhead is always auditable.
     pub self_cpu: f32,
     pub self_ws_mb: f32,
     pub self_private_mb: f32,
@@ -363,7 +363,7 @@ pub struct EventLog {
     pub level: u8,
     pub record_id: u64,
     /// When Windows says the event happened (the journal frame time is when
-    /// BlackBox received it; they differ for backfilled events).
+    /// Blackbox received it; they differ for backfilled events).
     pub event_ft: i64,
     #[serde(default)]
     pub task: u16,

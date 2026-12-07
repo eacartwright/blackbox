@@ -324,7 +324,7 @@ pub fn run(ctx: &Ctx) -> Result<()> {
                                 ctx.status(
                                     "hardware",
                                     "warn",
-                                    format!("disk {} ({}) recorded {} unsafe shutdown(s) since BlackBox last ran: power was lost without a clean flush", d.disk, d.model, b - a),
+                                    format!("disk {} ({}) recorded {} unsafe shutdown(s) since Blackbox last ran: power was lost without a clean flush", d.disk, d.model, b - a),
                                 );
                             }
                         }

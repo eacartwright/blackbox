@@ -108,7 +108,7 @@ fn kill_installed_bbx() {
         killed = run("taskkill", &["/F", "/FI", "IMAGENAME eq bbx.exe", "/FI", &filter_pid]);
     }
     if killed {
-        println!("Ended a leftover BlackBox process that was still running");
+        println!("Ended a leftover Blackbox process that was still running");
         std::thread::sleep(Duration::from_millis(500));
     }
 }
@@ -117,7 +117,7 @@ const RUN_KEY: &str = r"HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\Run";
 
 fn install_dir() -> PathBuf {
     let pf = std::env::var_os("ProgramFiles").map(PathBuf::from).unwrap_or_else(|| PathBuf::from(r"C:\Program Files"));
-    pf.join("BlackBox")
+    pf.join("Blackbox")
 }
 
 fn run(cmd: &str, args: &[&str]) -> bool {
@@ -164,7 +164,7 @@ pub fn install(opts: InstallOptions) -> Result<()> {
         .map_or(true, |c| c.start_type != ServiceStartType::OnDemand);
     if let Some(svc) = &existing {
         if svc.query_status()?.current_state != ServiceState::Stopped {
-            println!("Stopping the running BlackBox service...");
+            println!("Stopping the running Blackbox service...");
             svc.stop().ok();
             wait_for_state(svc, ServiceState::Stopped, Duration::from_secs(30));
         }
@@ -338,7 +338,7 @@ fn apply_system_changes() {
 pub fn stop_recording() -> Result<()> {
     require_admin()?;
     let mgr = ServiceManager::local_computer(None::<&str>, ServiceManagerAccess::CONNECT)?;
-    let svc = mgr.open_service(SERVICE_NAME, ServiceAccess::QUERY_STATUS | ServiceAccess::STOP).context("BlackBox is not installed")?;
+    let svc = mgr.open_service(SERVICE_NAME, ServiceAccess::QUERY_STATUS | ServiceAccess::STOP).context("Blackbox is not installed")?;
     if svc.query_status()?.current_state != ServiceState::Stopped {
         svc.stop()?;
         if !wait_for_state(&svc, ServiceState::Stopped, Duration::from_secs(30)) {
@@ -348,32 +348,32 @@ pub fn stop_recording() -> Result<()> {
     blackbox::stop()?;
     bbx_collect::etwlive::stop_session(bbx_collect::etwlive::LIVE_SESSION);
     let next_boot = if autostart_enabled() == Some(true) { " (it also starts at the next boot)" } else { "" };
-    println!("BlackBox stopped recording. Start it again with `bbx start`{next_boot}.");
+    println!("Blackbox stopped recording. Start it again with `bbx start`{next_boot}.");
     Ok(())
 }
 
 pub fn start_recording() -> Result<()> {
     require_admin()?;
     let mgr = ServiceManager::local_computer(None::<&str>, ServiceManagerAccess::CONNECT)?;
-    let svc = mgr.open_service(SERVICE_NAME, ServiceAccess::QUERY_STATUS | ServiceAccess::START).context("BlackBox is not installed")?;
+    let svc = mgr.open_service(SERVICE_NAME, ServiceAccess::QUERY_STATUS | ServiceAccess::START).context("Blackbox is not installed")?;
     if svc.query_status()?.current_state != ServiceState::Running {
         svc.start(&[] as &[&str])?;
         if !wait_for_state(&svc, ServiceState::Running, Duration::from_secs(15)) {
             bail!("the service did not report running within 15 s; see `bbx status`");
         }
     }
-    println!("BlackBox is recording.");
+    println!("Blackbox is recording.");
     Ok(())
 }
 
 fn set_agent_at_signin(on: bool) -> bool {
     if on {
         let cmd = format!("\"{}\"", install_dir().join("bbx-agent.exe").display());
-        run("reg", &["add", RUN_KEY, "/v", "BlackBoxAgent", "/t", "REG_SZ", "/d", &cmd, "/f"])
+        run("reg", &["add", RUN_KEY, "/v", "BlackboxAgent", "/t", "REG_SZ", "/d", &cmd, "/f"])
     } else {
         // Already absent counts as done.
-        let present = Command::new("reg").args(["query", RUN_KEY, "/v", "BlackBoxAgent"]).output().is_ok_and(|o| o.status.success());
-        !present || run("reg", &["delete", RUN_KEY, "/v", "BlackBoxAgent", "/f"])
+        let present = Command::new("reg").args(["query", RUN_KEY, "/v", "BlackboxAgent"]).output().is_ok_and(|o| o.status.success());
+        !present || run("reg", &["delete", RUN_KEY, "/v", "BlackboxAgent", "/f"])
     }
 }
 
@@ -390,19 +390,19 @@ pub fn autostart_enabled() -> Option<bool> {
 pub fn autostart(want: Option<bool>) -> Result<()> {
     let Some(on) = want else {
         match autostart_enabled() {
-            Some(true) => println!("BlackBox starts with Windows."),
-            Some(false) => println!("BlackBox does not start with Windows (turn it on with `bbx autostart on`)."),
-            None => bail!("BlackBox is not installed"),
+            Some(true) => println!("Blackbox starts with Windows."),
+            Some(false) => println!("Blackbox does not start with Windows (turn it on with `bbx autostart on`)."),
+            None => bail!("Blackbox is not installed"),
         }
         return Ok(());
     };
     apply_autostart(on)?;
     if on {
-        println!("BlackBox will start with Windows.");
+        println!("Blackbox will start with Windows.");
     } else {
         println!(
-            "BlackBox will no longer start with Windows. Recording carries on until you stop it or restart;
-             start it again any time from the BlackBox shortcut in the Start menu or with `bbx start`."
+            "Blackbox will no longer start with Windows. Recording carries on until you stop it or restart;\n\
+             start it again any time from the Blackbox shortcut in the Start menu or with `bbx start`."
         );
     }
     Ok(())
@@ -412,7 +412,7 @@ pub fn autostart(want: Option<bool>) -> Result<()> {
 pub fn apply_autostart(on: bool) -> Result<()> {
     require_admin()?;
     let mgr = ServiceManager::local_computer(None::<&str>, ServiceManagerAccess::CONNECT)?;
-    mgr.open_service(SERVICE_NAME, ServiceAccess::QUERY_CONFIG).context("BlackBox is not installed")?;
+    mgr.open_service(SERVICE_NAME, ServiceAccess::QUERY_CONFIG).context("Blackbox is not installed")?;
     if !run("sc.exe", &["config", SERVICE_NAME, "start=", if on { "auto" } else { "demand" }]) {
         bail!("could not change the service's start type");
     }
@@ -420,6 +420,46 @@ pub fn apply_autostart(on: bool) -> Result<()> {
         bail!("could not change whether the tray icon starts at sign-in");
     }
     Ok(())
+}
+
+/// What `clear_recordings` deletes: the recordings themselves, not settings
+/// or bookkeeping (event log bookmarks stop old events being read again).
+pub fn recordings_size(paths: &Paths) -> u64 {
+    [paths.journal(), paths.blackbox(), paths.incidents()].iter().map(|d| crate::agent::dir_size(d)).sum()
+}
+
+/// Delete everything recorded so far and carry on recording: stop the
+/// service and ETW sessions (they hold the files open), empty journal\,
+/// blackbox\ and incidents\, then start again if it was running. Returns
+/// the bytes freed and how many files could not be deleted.
+pub fn clear_recordings() -> Result<(u64, usize)> {
+    require_admin()?;
+    let paths = Paths::from_env();
+    let was_running = crate::cli::service_running();
+    let before = recordings_size(&paths);
+    stop_recording()?;
+    if Config::load(&paths.config()).packet_capture {
+        bbx_collect::pktmon::stop(); // its ring file is in the blackbox folder
+    }
+    let mut failed = 0;
+    for dir in [paths.journal(), paths.blackbox(), paths.incidents()] {
+        let Ok(rd) = std::fs::read_dir(&dir) else { continue };
+        for e in rd.flatten() {
+            let p = e.path();
+            let r = if p.is_dir() { std::fs::remove_dir_all(&p) } else { std::fs::remove_file(&p) };
+            if r.is_err() {
+                failed += 1;
+            }
+        }
+    }
+    // These describe what was just deleted.
+    let _ = std::fs::remove_file(paths.state().join(crate::agent::LAST_VERDICT_FILE));
+    let _ = std::fs::remove_file(paths.public().join("incident.json"));
+    let freed = before.saturating_sub(recordings_size(&paths));
+    if was_running {
+        start_recording()?;
+    }
+    Ok((freed, failed))
 }
 
 pub fn uninstall(purge: bool) -> Result<()> {
@@ -441,7 +481,7 @@ pub fn uninstall(purge: bool) -> Result<()> {
     if Config::load(&Paths::from_env().config()).packet_capture {
         bbx_collect::pktmon::stop();
     }
-    run("reg", &["delete", RUN_KEY, "/v", "BlackBoxAgent", "/f"]);
+    run("reg", &["delete", RUN_KEY, "/v", "BlackboxAgent", "/f"]);
     run("taskkill", &["/IM", "bbx-agent.exe", "/F"]);
     println!("Tray agent removed");
     println!("Black-box and live ETW sessions stopped");
