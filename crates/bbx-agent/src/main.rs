@@ -265,25 +265,33 @@ fn remove_tray(hwnd: HWND) {
 /// Tray "About Blackbox": what it does, with the version and the Blackbox
 /// icon (MB_USERICON loads icon resource ICON_RECORDING from this exe).
 fn about(hwnd: HWND) {
-    let text = wide(&format!(
+    let text = format!(
         "Blackbox {}\n© {} Evan Cartwright\n\nBlackbox records what this PC is doing so that freezes, crashes and slowdowns can be investigated afterwards.\n\nIf something goes wrong, use \"Capture Incident\" (or press Ctrl+Alt+Shift+B) right away. Your IT support will be able to see what happened just before.",
         env!("CARGO_PKG_VERSION"),
         env!("BBX_BUILD_YEAR")
-    ));
-    let title = wide("About Blackbox");
+    );
+    message(hwnd, &text, "About Blackbox", MB_OK);
+}
+
+/// A message box with the Blackbox icon (MB_USERICON loads icon resource
+/// ICON_RECORDING from this exe) instead of Windows' "i" or "?". `buttons`
+/// is MB_OK, MB_YESNO, ... plus e.g. MB_DEFBUTTON2; returns IDOK, IDYES, ...
+/// Warnings keep MessageBoxW with MB_ICONWARNING.
+fn message(hwnd: HWND, text: &str, title: &str, buttons: MESSAGEBOX_STYLE) -> MESSAGEBOX_RESULT {
+    let (text, title) = (wide(text), wide(title));
     let params = MSGBOXPARAMSW {
         cbSize: std::mem::size_of::<MSGBOXPARAMSW>() as u32,
         hwndOwner: hwnd,
         hInstance: unsafe { GetModuleHandleW(std::ptr::null()) },
         lpszText: text.as_ptr(),
         lpszCaption: title.as_ptr(),
-        dwStyle: MB_OK | MB_USERICON,
+        dwStyle: buttons | MB_USERICON,
         lpszIcon: ICON_RECORDING as usize as *const u16,
         dwContextHelpId: 0,
         lpfnMsgBoxCallback: None,
         dwLanguageId: 0,
     };
-    unsafe { MessageBoxIndirectW(&params) };
+    unsafe { MessageBoxIndirectW(&params) }
 }
 
 /// The Blackbox icon at notification size (the big icon in the toast).
@@ -366,16 +374,14 @@ fn show_menu(hwnd: HWND) {
 /// Tray "Exit": stop recording (service and detailed trace, behind UAC), then
 /// close the tray agent. Both come back at the next restart / sign-in.
 fn exit(hwnd: HWND) {
-    unsafe {
-        let ok = MessageBoxW(
-            hwnd,
-            wide("Stop recording and close Blackbox?\n\nProblems that happen from now on will not be captured. Blackbox starts again the next time this PC restarts, or open Blackbox from the Start menu.").as_ptr(),
-            wide("Exit Blackbox").as_ptr(),
-            MB_YESNO | MB_ICONQUESTION | MB_DEFBUTTON2,
-        );
-        if ok != IDYES {
-            return;
-        }
+    let ok = message(
+        hwnd,
+        "Stop recording and close Blackbox?\n\nProblems that happen from now on will not be captured. Blackbox starts again the next time this PC restarts, or open Blackbox from the Start menu.",
+        "Exit Blackbox",
+        MB_YESNO | MB_DEFBUTTON2,
+    );
+    if ok != IDYES {
+        return;
     }
     if service::running() == Some(true) {
         // Waiting blocks our message loop; don't log that as a desktop stall.
@@ -428,12 +434,7 @@ fn view_ready(hwnd: HWND) {
         if text.starts_with("http://127.0.0.1:") {
             ShellExecuteW(hwnd, wide("open").as_ptr(), wide(&text).as_ptr(), std::ptr::null(), std::ptr::null(), SW_SHOWNORMAL);
         } else if text == "EMPTY" {
-            MessageBoxW(
-                hwnd,
-                wide("Blackbox hasn't recorded anything on this PC yet.\n\nIt starts recording as soon as it's installed; try again in a minute.").as_ptr(),
-                wide("View recordings").as_ptr(),
-                MB_OK | MB_ICONINFORMATION,
-            );
+            message(hwnd, "Blackbox hasn't recorded anything on this PC yet.\n\nIt starts recording as soon as it's installed; try again in a minute.", "View recordings", MB_OK);
         } else {
             let why = text.strip_prefix("ERROR: ").unwrap_or(&text);
             MessageBoxW(hwnd, wide(&format!("The recordings could not be opened.\n\n{why}")).as_ptr(), wide("View recordings").as_ptr(), MB_OK | MB_ICONWARNING);
@@ -473,14 +474,12 @@ fn local_stamp() -> String {
 /// minutes) to the Desktop, encrypted for the technician when a key is set,
 /// then show it in Explorer. The export runs elevated on a worker thread.
 fn send_to_technician(hwnd: HWND) {
-    let ok = unsafe {
-        MessageBoxW(
-            hwnd,
-            wide("Save what Blackbox recorded so your IT support can look at it?\n\nThis saves the most recent incident (or, if there isn't one from today, the last 30 minutes) as a file on your Desktop. Send that file to your IT support by email or file sharing.\n\nIt can take a minute and the file may be large.").as_ptr(),
-            wide("Send to technician").as_ptr(),
-            MB_YESNO | MB_ICONQUESTION,
-        )
-    };
+    let ok = message(
+        hwnd,
+        "Save what Blackbox recorded so your IT support can look at it?\n\nThis saves the most recent incident (or, if there isn't one from today, the last 30 minutes) as a file on your Desktop. Send that file to your IT support by email or file sharing.\n\nIt can take a minute and the file may be large.",
+        "Send to technician",
+        MB_YESNO,
+    );
     if ok != IDYES || EXPORTING.swap(true, std::sync::atomic::Ordering::SeqCst) {
         return;
     }
