@@ -2,7 +2,7 @@
 
 use crate::service::{DESCRIPTION, DISPLAY_NAME, SERVICE_NAME};
 use anyhow::{anyhow, bail, Context, Result};
-use bbx_collect::{blackbox, bootinfo};
+use bbx_collect::{trace, bootinfo};
 use bbx_core::config::Config;
 use bbx_core::paths::Paths;
 use std::ffi::OsString;
@@ -229,7 +229,14 @@ pub fn install(opts: InstallOptions) -> Result<()> {
     };
 
     // 2. Data directories, locked to SYSTEM + Administrators; users may only
-    //    drop marker files into triggers\.
+    //    drop marker files into triggers\. Upgrading from 0.1.2 or earlier:
+    //    stop its ETW sessions (they outlive the service) and move its
+    //    blackbox\ folders and setting names to the trace ones first.
+    stop_legacy_sessions();
+    trace::migrate_legacy_folders(&paths);
+    if Config::upgrade_file(&paths.config()).unwrap_or(false) {
+        println!("Updated setting names in {}", paths.config().display());
+    }
     paths.ensure()?;
     let root = paths.root.display().to_string();
     // Exactly SYSTEM + Administrators, protected from inheritance. Replacing
@@ -365,6 +372,14 @@ fn apply_system_changes() {
     println!("  - CrashOnCtrlScroll enabled (after the next reboot, hold Right Ctrl + press Scroll Lock twice to force a dump during a total freeze)");
 }
 
+/// ETW sessions an older version (0.1.2 and earlier) may have left running
+/// under their old names. Only call with the service stopped: Windows may
+/// match session names without regard to case.
+fn stop_legacy_sessions() {
+    trace::stop_legacy();
+    bbx_collect::etwlive::stop_session(bbx_collect::etwlive::LEGACY_LIVE_SESSION);
+}
+
 /// Deliberate stop: the service and both ETW sessions. (A crashed service
 /// leaves the detailed trace running on purpose; a requested stop must not, or
 /// nothing would prune its files.)
@@ -378,8 +393,9 @@ pub fn stop_recording() -> Result<()> {
             bail!("the service did not stop within 30 s");
         }
     }
-    blackbox::stop()?;
+    trace::stop()?;
     bbx_collect::etwlive::stop_session(bbx_collect::etwlive::LIVE_SESSION);
+    stop_legacy_sessions();
     let next_boot = if autostart_enabled() == Some(true) { " (it also starts at the next boot)" } else { "" };
     println!("Blackbox stopped recording. Start it again with `bbx start`{next_boot}.");
     Ok(())
@@ -458,12 +474,12 @@ pub fn apply_autostart(on: bool) -> Result<()> {
 /// What `clear_recordings` deletes: the recordings themselves, not settings
 /// or bookkeeping (event log bookmarks stop old events being read again).
 pub fn recordings_size(paths: &Paths) -> u64 {
-    [paths.journal(), paths.blackbox(), paths.incidents()].iter().map(|d| crate::agent::dir_size(d)).sum()
+    [paths.journal(), paths.trace(), paths.incidents()].iter().map(|d| crate::agent::dir_size(d)).sum()
 }
 
 /// Delete everything recorded so far and carry on recording: stop the
 /// service and ETW sessions (they hold the files open), empty journal\,
-/// blackbox\ and incidents\, then start again if it was running. Returns
+/// trace\ and incidents\, then start again if it was running. Returns
 /// the bytes freed and how many files could not be deleted.
 pub fn clear_recordings() -> Result<(u64, usize)> {
     require_admin()?;
@@ -472,10 +488,10 @@ pub fn clear_recordings() -> Result<(u64, usize)> {
     let before = recordings_size(&paths);
     stop_recording()?;
     if Config::load(&paths.config()).packet_capture {
-        bbx_collect::pktmon::stop(); // its ring file is in the blackbox folder
+        bbx_collect::pktmon::stop(); // its ring file is in the trace folder
     }
     let mut failed = 0;
-    for dir in [paths.journal(), paths.blackbox(), paths.incidents()] {
+    for dir in [paths.journal(), paths.trace(), paths.incidents()] {
         let Ok(rd) = std::fs::read_dir(&dir) else { continue };
         for e in rd.flatten() {
             let p = e.path();
@@ -509,8 +525,9 @@ pub fn uninstall(purge: bool) -> Result<()> {
         }
         Err(_) => println!("Service was not installed"),
     }
-    blackbox::stop()?;
+    trace::stop()?;
     bbx_collect::etwlive::stop_session(bbx_collect::etwlive::LIVE_SESSION);
+    stop_legacy_sessions();
     if Config::load(&Paths::from_env().config()).packet_capture {
         bbx_collect::pktmon::stop();
     }

@@ -3,7 +3,7 @@
 use crate::agent::{self, describe_last_heartbeat, fmt_age, RunOptions, LAST_VERDICT_FILE};
 use crate::service::SERVICE_NAME;
 use anyhow::{anyhow, bail, Context, Result};
-use bbx_collect::{blackbox, Stop};
+use bbx_collect::{trace, Stop};
 use bbx_core::classifier::Verdict;
 use bbx_core::journal;
 use bbx_core::paths::Paths;
@@ -69,14 +69,14 @@ pub fn status() -> Result<()> {
             println!("                  last startup error ({}): {msg}", fmt_local(ft));
         }
     }
-    let bb = match blackbox::query() {
+    let bb = match trace::query() {
         Ok(i) if i.running => format!("recording ({} buffers written, {} lost)", i.buffers_written, i.events_lost + i.log_buffers_lost),
         Ok(_) => "NOT running".into(),
         Err(e) => format!("unknown — {e}"),
     };
     println!("  Detailed trace: {bb}");
     let paths = paths_readable()?;
-    let files = blackbox::list_files(&paths.blackbox());
+    let files = trace::list_files(&paths.trace());
     let bb_mb: u64 = files.iter().map(|f| f.size).sum::<u64>() / 1048576;
     if let (Some(first), Some(last)) = (files.first(), files.last()) {
         println!(
@@ -172,19 +172,19 @@ fn service_state() -> String {
     }
 }
 
-pub fn blackbox_status() -> Result<()> {
-    match blackbox::query() {
+pub fn trace_status() -> Result<()> {
+    match trace::query() {
         Ok(i) if i.running => {
-            println!("Session {}: running", blackbox::SESSION_NAME);
+            println!("Session {}: running", trace::SESSION_NAME);
             println!("  file pattern:    {}", i.file);
             println!("  buffers written: {}", i.buffers_written);
             println!("  events lost:     {}  buffers lost: {}", i.events_lost, i.log_buffers_lost);
         }
-        Ok(_) => println!("Session {}: not running", blackbox::SESSION_NAME),
+        Ok(_) => println!("Session {}: not running", trace::SESSION_NAME),
         Err(e) => bail!(e),
     }
     let paths = Paths::from_env();
-    for f in blackbox::list_files(&paths.blackbox()) {
+    for f in trace::list_files(&paths.trace()) {
         println!("  {}  {:>6} MB  {} .. {}", f.path.file_name().unwrap().to_string_lossy(), f.size / 1048576, fmt_local(f.created_ft), fmt_local(f.modified_ft));
     }
     Ok(())
@@ -380,7 +380,7 @@ pub fn incidents() -> Result<()> {
         println!("No incidents saved.");
     }
     for i in list {
-        let etl = blackbox::list_files(&paths.incidents().join(&i.id).join("blackbox")).len();
+        let etl = trace::list_files(&paths.incidents().join(&i.id).join("trace")).len();
         println!("{}  {:<40} {} [{} trace files]", fmt_local(i.at_ft), i.id, crate::report::short(&i.reason, 90), etl);
     }
     Ok(())
@@ -403,7 +403,7 @@ pub fn diag_live(secs: u64) -> Result<()> {
     println!("Recording live ETW for {secs} s (open some files, browse a web page, change a setting)...");
     let res = std::thread::scope(|s| {
         let c = &ctx;
-        let t = s.spawn(move || bbx_collect::etwlive::run_named(c, "BlackBox-Diag"));
+        let t = s.spawn(move || bbx_collect::etwlive::run_named(c, "Blackbox-Diag"));
         std::thread::sleep(std::time::Duration::from_secs(secs));
         stop.signal();
         t.join().map_err(|_| anyhow!("consumer panicked"))?

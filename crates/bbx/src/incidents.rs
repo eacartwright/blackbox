@@ -5,11 +5,11 @@
 //! An incident folder holds:
 //!   incident.json            what/when/why
 //!   summary.txt              the `bbx around` report for the moment
-//!   blackbox\*.etl           hard links to the trace window (survive pruning)
+//!   trace\*.etl              hard links to the trace window (survive pruning)
 //!   eventlogs\*.evtx         System and Application for the window
 
 use crate::report;
-use bbx_collect::{blackbox, ctx::IncidentRequest, eventlog, Ctx};
+use bbx_collect::{trace, ctx::IncidentRequest, eventlog, Ctx};
 use bbx_core::records::{self as rec, RecordType};
 use bbx_core::time::{fmt_local, now_ft, FT_PER_SEC};
 use std::collections::{HashMap, VecDeque};
@@ -108,11 +108,11 @@ fn open(ctx: &Arc<Ctx>, req: IncidentRequest) {
 
 fn gather(ctx: &Ctx, inc: &rec::Incident, folder: &Path) {
     let to = inc.to_ft.min(now_ft());
-    if blackbox::query().is_ok_and(|i| i.running) {
-        blackbox::roll().ok(); // close the file covering the end of the window
+    if trace::query().is_ok_and(|i| i.running) {
+        trace::roll().ok(); // close the file covering the end of the window
     }
     let mut notes = Vec::new();
-    match blackbox::link_window(&ctx.paths.blackbox(), &folder.join("blackbox"), inc.from_ft, to) {
+    match trace::link_window(&ctx.paths.trace(), &folder.join("trace"), inc.from_ft, to) {
         Ok(n) => notes.push(format!("{n} trace files")),
         Err(e) => notes.push(format!("detailed trace: {e:#}")),
     }
@@ -138,7 +138,7 @@ fn gather(ctx: &Ctx, inc: &rec::Incident, folder: &Path) {
     };
     std::fs::write(folder.join("summary.txt"), summary).ok();
     ctx.emit(
-        RecordType::BlackBox,
-        &rec::BlackBox { action: "incident".into(), session: inc.id.clone(), detail: notes.join("; ") },
+        RecordType::Trace,
+        &rec::TraceSession { action: "incident".into(), session: inc.id.clone(), detail: notes.join("; ") },
     );
 }

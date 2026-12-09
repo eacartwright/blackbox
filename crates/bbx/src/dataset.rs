@@ -172,7 +172,7 @@ impl Dataset {
             std::fs::create_dir_all(&dir)?;
             let dest = dir.join(&file_name);
             if dest.exists() {
-                continue; // same .etl both in blackbox/ and incident/blackbox/
+                continue; // same .etl both in trace/ and incident/trace/
             }
             let mut e = z.by_name(&name)?;
             let mut out = std::fs::File::create(&dest)?;
@@ -196,7 +196,7 @@ impl Dataset {
         let mut ds = Dataset { source: "local journal".into(), from_ft, to_ft, at_ft, ..Default::default() };
         ds.records = load_journal(paths, from_ft, to_ft)?;
         ds.verdict = std::fs::read(paths.state().join(crate::agent::LAST_VERDICT_FILE)).ok().and_then(|b| serde_json::from_slice(&b).ok());
-        ds.etl_files = bbx_collect::blackbox::list_files(&paths.blackbox())
+        ds.etl_files = bbx_collect::trace::list_files(&paths.trace())
             .into_iter()
             .filter(|f| f.modified_ft >= from_ft && f.created_ft <= to_ft)
             .map(|f| f.path)

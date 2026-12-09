@@ -75,7 +75,7 @@ const FIELDS: &[Field] = &[
     f(0, 0, AUTOSTART, "Start recording when Windows starts (and show the tray icon at sign-in)", "", Kind::Check),
     f(0, 0, "", "Turned off, Blackbox only records after you start it from the Start menu or the tray icon.", "", Kind::Note(1)),
     f(0, 0, "profile", "Detailed trace level", "", Kind::Choice(PROFILES)),
-    f(0, 0, "blackbox_enabled", "Keep a detailed trace (rolling ETW trace for Windows Performance Analyzer)", "", Kind::Check),
+    f(0, 0, "trace_enabled", "Keep a detailed trace (rolling ETW trace for Windows Performance Analyzer)", "", Kind::Check),
     f(0, 0, "hung_window_s", "A window counts as hung after", "seconds", Kind::Num(1, 600)),
     f(0, 0, "incident_before_min", "Each incident keeps the detailed trace from before it", "minutes", Kind::Num(1, 120)),
     f(0, 0, "incident_after_s", "...and after it", "seconds", Kind::Num(0, 600)),
@@ -86,7 +86,7 @@ const FIELDS: &[Field] = &[
     f(1, 0, CLEAR, "Delete recordings now...", "", Kind::Button),
     f(1, 0, "journal_max_mb", "Journal (the main recording): at most", "MB", Kind::Num(64, 262_144)),
     f(1, 0, "journal_max_days", "Journal: keep at most", "days", Kind::Num(1, 3650)),
-    f(1, 0, "blackbox_max_mb", "Detailed trace: at most", "MB", Kind::Num(256, 262_144)),
+    f(1, 0, "trace_max_mb", "Detailed trace: at most", "MB", Kind::Num(256, 262_144)),
     f(1, 0, "incidents_max_mb", "Saved incidents: at most", "MB", Kind::Num(64, 262_144)),
     f(1, 0, "min_free_disk_mb", "Shrink all limits to a quarter while the drive has less free than", "MB", Kind::Num(256, 1_048_576)),
     f(1, 0, "", "Once a limit is reached the oldest data is deleted first, so Blackbox can run for months. \
@@ -116,9 +116,9 @@ const FIELDS: &[Field] = &[
     f(4, 1, "pool_sample_s", "Kernel pool tags", "s", Kind::Num(5, 3600)),
     f(4, 1, "journal_segment_mb", "Journal file size", "MB", Kind::Num(4, 256)),
     f(4, 1, "journal_segment_minutes", "New journal file every", "min", Kind::Num(5, 1440)),
-    f(4, 1, "blackbox_file_mb", "Trace file size", "MB", Kind::Num(16, 1024)),
-    f(4, 1, "blackbox_roll_s", "Trace: new file every", "s", Kind::Num(30, 3600)),
-    f(4, 1, "blackbox_buffer_kb", "Trace buffer", "KB", Kind::Num(16, 16_384)),
+    f(4, 1, "trace_file_mb", "Trace file size", "MB", Kind::Num(16, 1024)),
+    f(4, 1, "trace_roll_s", "Trace: new file every", "s", Kind::Num(30, 3600)),
+    f(4, 1, "trace_buffer_kb", "Trace buffer", "KB", Kind::Num(16, 16_384)),
     f(4, 1, "eventlog_backfill_hours", "Event log backfill", "hours", Kind::Num(0, 720)),
     f(4, FULL, "eventlog_channels", "Event logs recorded (one per line; an optional XPath filter after |):", "", Kind::Channels(7)),
 ];
@@ -201,7 +201,7 @@ fn usage_text(paths: &Paths) -> String {
     format!(
         "In use now: journal {}, detailed trace {}, incidents {}{free}.",
         mb(dir_size(&paths.journal())),
-        mb(dir_size(&paths.blackbox())),
+        mb(dir_size(&paths.trace())),
         mb(dir_size(&paths.incidents()))
     )
 }
@@ -209,11 +209,13 @@ fn usage_text(paths: &Paths) -> String {
 /// config.json as JSON with every field present (defaults filled in), plus
 /// any keys this version doesn't know, which are kept as they are.
 fn load_config_value(paths: &Paths) -> Value {
-    let raw: Value = std::fs::read(paths.config())
+    let mut raw: Value = std::fs::read(paths.config())
         .ok()
         .and_then(|b| serde_json::from_slice(&b).ok())
         .filter(Value::is_object)
         .unwrap_or_else(|| json!({}));
+    // Old setting names (0.1.2 and earlier) aren't unknown keys to keep.
+    bbx_core::config::upgrade_keys(&mut raw);
     let mut full = serde_json::to_value(Config::load(&paths.config())).unwrap_or_else(|_| json!({}));
     if let (Some(full), Some(raw)) = (full.as_object_mut(), raw.as_object()) {
         for (k, v) in raw {

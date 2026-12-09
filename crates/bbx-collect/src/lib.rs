@@ -1,7 +1,7 @@
 //! Windows collectors. Each collector is a function that loops until the
 //! shared stop signal is set, writing records through the `Ctx`.
 
-pub mod blackbox;
+pub mod trace;
 pub mod bootinfo;
 pub mod ctx;
 pub mod detect;

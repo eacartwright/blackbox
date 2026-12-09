@@ -37,6 +37,11 @@ list for the next session.
   viewer asking for the key file (no key yet, and a bundle made for another
   key) and the Analysis tab's API key box. Only the CLI and the `/api/apikey`
   endpoint were tested.
+- [ ] **Upgrade from 0.1.2 on a real install:** check that
+  `C:\ProgramData\Blackbox\blackbox\` became `trace\` (and each incident's
+  subfolder), config.json has `trace_*` settings, `logman query -ets` lists
+  `Blackbox-Trace` and `Blackbox-Live` but not `BlackBox-Recorder`, and new
+  .etl files appear in `trace\`.
 
 ## 2. Known issues and rough edges
 

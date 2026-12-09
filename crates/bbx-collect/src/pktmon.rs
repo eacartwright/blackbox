@@ -22,7 +22,7 @@ fn pktmon(args: &[&str]) -> Result<String> {
 }
 
 pub fn ring_file(ctx: &Ctx) -> PathBuf {
-    ctx.paths.blackbox().join("packets.etl")
+    ctx.paths.trace().join("packets.etl")
 }
 
 fn start(file: &Path, mb: u64, snaplen: u32) -> Result<()> {

@@ -4,6 +4,30 @@
 use serde::{Deserialize, Serialize};
 use std::path::Path;
 
+/// Settings renamed since earlier versions: (old name, new name).
+pub const RENAMED_KEYS: &[(&str, &str)] = &[
+    ("blackbox_enabled", "trace_enabled"),
+    ("blackbox_max_mb", "trace_max_mb"),
+    ("blackbox_file_mb", "trace_file_mb"),
+    ("blackbox_roll_s", "trace_roll_s"),
+    ("blackbox_buffer_kb", "trace_buffer_kb"),
+];
+
+/// Rename old setting names in a config.json object to the current ones (if
+/// both are there, the current one wins and the old one is dropped).
+/// Returns whether anything changed.
+pub fn upgrade_keys(v: &mut serde_json::Value) -> bool {
+    let Some(m) = v.as_object_mut() else { return false };
+    let mut changed = false;
+    for (old, new) in RENAMED_KEYS {
+        if let Some(val) = m.remove(*old) {
+            m.entry(new.to_string()).or_insert(val);
+            changed = true;
+        }
+    }
+    changed
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Config {
@@ -25,11 +49,12 @@ pub struct Config {
     pub journal_segment_mb: u64,
     pub journal_segment_minutes: u64,
 
-    pub blackbox_enabled: bool,
-    pub blackbox_max_mb: u64,
-    pub blackbox_file_mb: u32,
-    pub blackbox_roll_s: u64,
-    pub blackbox_buffer_kb: u32,
+    /// The detailed trace (rolling kernel ETW files in `trace`).
+    pub trace_enabled: bool,
+    pub trace_max_mb: u64,
+    pub trace_file_mb: u32,
+    pub trace_roll_s: u64,
+    pub trace_buffer_kb: u32,
 
     pub incidents_max_mb: u64,
     /// Minutes of detailed trace before / after a trigger to keep with an incident.
@@ -98,11 +123,11 @@ impl Default for Config {
             journal_max_days: 30,
             journal_segment_mb: 32,
             journal_segment_minutes: 60,
-            blackbox_enabled: true,
-            blackbox_max_mb: 2048,
-            blackbox_file_mb: 64,
-            blackbox_roll_s: 120,
-            blackbox_buffer_kb: 256,
+            trace_enabled: true,
+            trace_max_mb: 2048,
+            trace_file_mb: 64,
+            trace_roll_s: 120,
+            trace_buffer_kb: 256,
             incidents_max_mb: 1536,
             incident_before_min: 15,
             incident_after_s: 60,
@@ -148,16 +173,57 @@ impl Default for Config {
 
 impl Config {
     pub fn load(path: &Path) -> Config {
-        match std::fs::read(path) {
-            Ok(b) => serde_json::from_slice(&b).unwrap_or_else(|e| {
-                log::warn!("config {} is invalid ({e}); using defaults", path.display());
-                Config::default()
-            }),
-            Err(_) => Config::default(),
+        let Ok(b) = std::fs::read(path) else { return Config::default() };
+        let parsed = serde_json::from_slice::<serde_json::Value>(&b).and_then(|mut v| {
+            upgrade_keys(&mut v);
+            serde_json::from_value(v)
+        });
+        parsed.unwrap_or_else(|e| {
+            log::warn!("config {} is invalid ({e}); using defaults", path.display());
+            Config::default()
+        })
+    }
+
+    /// Rewrite config.json if it still uses setting names from an earlier
+    /// version, keeping everything else in it as it is. Returns whether it
+    /// changed.
+    pub fn upgrade_file(path: &Path) -> std::io::Result<bool> {
+        let Ok(b) = std::fs::read(path) else { return Ok(false) };
+        let Ok(mut v) = serde_json::from_slice::<serde_json::Value>(&b) else { return Ok(false) };
+        if !upgrade_keys(&mut v) {
+            return Ok(false);
         }
+        std::fs::write(path, serde_json::to_vec_pretty(&v)?)?;
+        Ok(true)
     }
 
     pub fn deep(&self) -> bool {
         self.profile.eq_ignore_ascii_case("deep")
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn old_setting_names_still_load() {
+        let d = tempfile::tempdir().unwrap();
+        let p = d.path().join("config.json");
+        std::fs::write(&p, r#"{"blackbox_max_mb": 4096, "blackbox_enabled": false, "screenshots": true, "someday": 1}"#).unwrap();
+        let c = Config::load(&p);
+        assert_eq!((c.trace_max_mb, c.trace_enabled, c.screenshots), (4096, false, true));
+
+        assert!(Config::upgrade_file(&p).unwrap());
+        let v: serde_json::Value = serde_json::from_slice(&std::fs::read(&p).unwrap()).unwrap();
+        assert_eq!(v["trace_max_mb"], 4096);
+        assert!(v.get("blackbox_max_mb").is_none());
+        assert_eq!(v["someday"], 1, "unknown keys are kept");
+        assert!(!Config::upgrade_file(&p).unwrap(), "nothing left to upgrade");
+
+        // Both present: the current name wins.
+        let mut v = serde_json::json!({"blackbox_roll_s": 60, "trace_roll_s": 300});
+        assert!(upgrade_keys(&mut v));
+        assert_eq!(v, serde_json::json!({"trace_roll_s": 300}));
     }
 }

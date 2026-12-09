@@ -58,7 +58,7 @@ screens, bugchecks, collector crashes and pulled power cords.
           ▼
  %ProgramData%\Blackbox\
    journal\     summary tier — crash-safe append-only segments
-   blackbox\    detail tier — ETW .etl segments written by the kernel
+   trace\       detail tier — ETW .etl segments written by the kernel
    incidents\   saved windows around triggers (hard links + exports)
    state\       run marker, event-log positions, config
    triggers\    drop-box for "it just happened" marks (user-writable)
@@ -114,7 +114,7 @@ nothing.
     minutes, mostly Windows Search file I/O. Registry writes stay in the
     live session either way.
 - Robustness: rotation is checked every second and each file is capped by
-  the kernel at 8x `blackbox_file_mb`. Every ETW control call runs on its own
+  the kernel at 8x `trace_file_mb`. Every ETW control call runs on its own
   thread with a 30 s timeout. On 2026-12-02 a file switch during a ~40 MB/s
   startup storm never returned: the collector sat stuck for a day, silently,
   and the half-exited process kept `bbx.exe` locked so the next upgrade
@@ -123,6 +123,12 @@ nothing.
   PC" notice), no further calls are made until it returns, and both
   `bbx install` and setup move a locked program file aside
   (`*.old-<time>`, deleted on the next upgrade or uninstall).
+- Names: the session is `Blackbox-Trace`, its files are in `trace\`, its
+  settings are `trace_*`. Up to 0.1.2 they were `BlackBox-Recorder`,
+  `blackbox\` and `blackbox_*`; `bbx install` and the collector's start stop
+  the old session, move the old folders (also each incident's) and rename
+  the old settings (`config::RENAMED_KEYS`). Old bundles (`blackbox/`,
+  record type `BlackBox`) still open.
 
 Expected history in the standard profile is ~15–60 minutes on an office PC.
 That's why tier 2 exists, and why incidents copy out the trace window.

@@ -3,8 +3,8 @@
 //! rolling set of .etl files. See ARCHITECTURE.md §3, tier 1.
 //!
 //! * Sequential files, rotated by the service (`EVENT_TRACE_CONTROL_UPDATE`
-//!   with a new file name) when the current file reaches `blackbox_file_mb`
-//!   (checked every second) or `blackbox_roll_s`, so all but the newest file
+//!   with a new file name) when the current file reaches `trace_file_mb`
+//!   (checked every second) or `trace_roll_s`, so all but the newest file
 //!   are always complete, even after a power cut. (Kernel/system-logger
 //!   sessions reject the self-rolling NEWFILE mode.) Each file is capped by
 //!   the kernel at 8x the roll size, so a dead service can't fill the disk.
@@ -20,7 +20,7 @@
 use crate::util::{below_normal_priority, from_wide, wide, wide_path};
 use crate::Ctx;
 use anyhow::{anyhow, Result};
-use bbx_core::records::{BlackBox, RecordType};
+use bbx_core::records::{RecordType, TraceSession};
 use bbx_core::time::{ft_to_utc, utc_to_ft, FT_PER_SEC};
 use std::ffi::c_void;
 use std::path::{Path, PathBuf};
@@ -28,7 +28,7 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
 
-pub const SESSION_NAME: &str = "BlackBox-Recorder";
+pub const SESSION_NAME: &str = "Blackbox-Trace";
 
 #[repr(C)]
 #[derive(Clone, Copy)]
@@ -243,7 +243,7 @@ fn guarded_for<T: Send + 'static>(timeout: Duration, what: &'static str, f: impl
     let id = NEXT_CALL.fetch_add(1, Ordering::Relaxed);
     let started = Instant::now();
     let (tx, rx) = std::sync::mpsc::channel();
-    let spawned = std::thread::Builder::new().name("blackbox-etw".into()).spawn(move || {
+    let spawned = std::thread::Builder::new().name("trace-etw".into()).spawn(move || {
         let r = f();
         // Under the lock, so the caller sees either the result or "stuck".
         let mut g = STUCK_CALL.lock().unwrap();
@@ -273,6 +273,10 @@ fn guarded_for<T: Send + 'static>(timeout: Duration, what: &'static str, f: impl
 }
 
 fn control(code: u32) -> std::result::Result<SessionInfo, u32> {
+    control_named(SESSION_NAME, code)
+}
+
+fn control_named(session: &'static str, code: u32) -> std::result::Result<SessionInfo, u32> {
     let what = match code {
         CONTROL_QUERY => "query",
         CONTROL_STOP => "stop",
@@ -281,7 +285,7 @@ fn control(code: u32) -> std::result::Result<SessionInfo, u32> {
     };
     let (rc, mut pb) = guarded(what, move || {
         let mut pb = PropsBuf::new();
-        let name = wide(SESSION_NAME);
+        let name = wide(session);
         let rc = unsafe { ControlTraceW(0, name.as_ptr(), pb.props(), code) };
         (rc, pb)
     })?;
@@ -324,6 +328,49 @@ pub fn stop() -> Result<()> {
         Err(STUCK) => Err(anyhow!("stopping trace session failed: {}", stuck_message())),
         Err(e) => Err(anyhow!("stopping trace session failed: {e}")),
     }
+}
+
+/// The trace session's name in 0.1.2 and earlier. It outlives the service,
+/// so after an upgrade it would go on writing to the old folder: stopped
+/// when the new version starts the trace (and by `bbx stop` / install).
+pub const LEGACY_SESSION_NAME: &str = "BlackBox-Recorder";
+
+/// Stop the session an older version left running, if any.
+pub fn stop_legacy() {
+    let _ = control_named(LEGACY_SESSION_NAME, CONTROL_STOP);
+}
+
+/// Move what older versions kept in `blackbox` folders (the data folder's
+/// trace files, and each incident's) to the `trace` folders used now. Files
+/// still in use stay behind and move on a later start.
+pub fn migrate_legacy_folders(paths: &bbx_core::paths::Paths) {
+    move_dir(&paths.root.join("blackbox"), &paths.trace());
+    if let Ok(rd) = std::fs::read_dir(paths.incidents()) {
+        for inc in rd.flatten() {
+            move_dir(&inc.path().join("blackbox"), &inc.path().join("trace"));
+        }
+    }
+}
+
+fn move_dir(old: &Path, new: &Path) {
+    if !old.is_dir() {
+        return;
+    }
+    if !new.exists() && std::fs::rename(old, new).is_ok() {
+        return;
+    }
+    if std::fs::create_dir_all(new).is_err() {
+        return;
+    }
+    if let Ok(rd) = std::fs::read_dir(old) {
+        for e in rd.flatten() {
+            let dest = new.join(e.file_name());
+            if !dest.exists() {
+                let _ = std::fs::rename(e.path(), dest);
+            }
+        }
+    }
+    let _ = std::fs::remove_dir(old); // only once it's empty
 }
 
 fn next_file(dir: &Path) -> PathBuf {
@@ -369,7 +416,7 @@ pub fn rotate(dir: &Path, deep: bool, file_mb: u32, buffer_kb: u32) -> Result<Pa
 pub fn roll() -> Result<()> {
     let paths = bbx_core::paths::Paths::from_env();
     let cfg = bbx_core::config::Config::load(&paths.config());
-    rotate(&paths.blackbox(), cfg.deep(), cfg.blackbox_file_mb, cfg.blackbox_buffer_kb).map(|_| ())
+    rotate(&paths.trace(), cfg.deep(), cfg.trace_file_mb, cfg.trace_buffer_kb).map(|_| ())
 }
 
 /// Start a new session writing to `<dir>\bb-<timestamp>.etl`.
@@ -473,27 +520,30 @@ pub fn link_window(dir: &Path, dest: &Path, from_ft: i64, to_ft: i64) -> Result<
 pub fn run(ctx: &Ctx) -> Result<()> {
     below_normal_priority();
     let cfg = &ctx.cfg;
-    let dir = ctx.paths.blackbox();
-    if !cfg.blackbox_enabled {
-        ctx.status("blackbox", "info", "detailed trace disabled in config");
+    let dir = ctx.paths.trace();
+    if !cfg.trace_enabled {
+        ctx.status("trace", "info", "detailed trace disabled in config");
         return Ok(());
     }
+    // Upgraded from 0.1.2 or earlier: stop the old session and move its files.
+    stop_legacy();
+    migrate_legacy_folders(&ctx.paths);
     let ensure = |ctx: &Ctx| -> Result<SessionInfo> {
         match query() {
             Ok(i) if i.running => Ok(i),
             Ok(_) => {
-                let i = start(&dir, cfg.deep(), cfg.blackbox_file_mb, cfg.blackbox_buffer_kb)?;
-                ctx.emit(RecordType::BlackBox, &BlackBox { action: "started".into(), session: SESSION_NAME.into(), detail: i.file.clone() });
+                let i = start(&dir, cfg.deep(), cfg.trace_file_mb, cfg.trace_buffer_kb)?;
+                ctx.emit(RecordType::Trace, &TraceSession { action: "started".into(), session: SESSION_NAME.into(), detail: i.file.clone() });
                 Ok(i)
             }
             Err(e) => Err(anyhow!(e)),
         }
     };
     let mut info = ensure(ctx)?;
-    ctx.emit(RecordType::BlackBox, &BlackBox { action: "active".into(), session: SESSION_NAME.into(), detail: info.file.clone() });
+    ctx.emit(RecordType::Trace, &TraceSession { action: "active".into(), session: SESSION_NAME.into(), detail: info.file.clone() });
     set_health(ctx, None);
 
-    let roll_every = Duration::from_secs(cfg.blackbox_roll_s.max(30));
+    let roll_every = Duration::from_secs(cfg.trace_roll_s.max(30));
     let mut last_roll = Instant::now();
     let mut last_check = Instant::now();
     let mut last_prune = Instant::now() - Duration::from_secs(3600);
@@ -505,14 +555,14 @@ pub fn run(ctx: &Ctx) -> Result<()> {
     let mut report = |ctx: &Ctx, p: Option<String>| match (&p, &problem) {
         (None, None) => {}
         (None, Some(_)) => {
-            ctx.status("blackbox", "info", "detailed trace recording again");
+            ctx.status("trace", "info", "detailed trace recording again");
             set_health(ctx, None);
             problem = None;
         }
         (Some(msg), prev) => {
             // New problems at once; the same one again hourly.
             if prev.as_ref().is_none_or(|(m, t)| m != msg || t.elapsed() >= Duration::from_secs(3600)) {
-                ctx.status("blackbox", "error", msg.clone());
+                ctx.status("trace", "error", msg.clone());
                 set_health(ctx, Some(msg));
                 problem = Some((msg.clone(), Instant::now()));
             }
@@ -533,7 +583,7 @@ pub fn run(ctx: &Ctx) -> Result<()> {
             }
             let lost = info.events_lost + info.log_buffers_lost;
             if lost > last_lost {
-                ctx.status("blackbox", "warn", format!("detailed trace dropped {} buffers/events (system under heavy load)", lost - last_lost));
+                ctx.status("trace", "warn", format!("detailed trace dropped {} buffers/events (system under heavy load)", lost - last_lost));
                 last_lost = lost;
             }
             if info.buffers_written != progress.0 {
@@ -549,17 +599,17 @@ pub fn run(ctx: &Ctx) -> Result<()> {
             continue;
         }
         let current_mb = std::fs::metadata(&info.file).map(|m| m.len() / 1048576).unwrap_or(0);
-        if last_roll.elapsed() >= roll_every || current_mb >= cfg.blackbox_file_mb as u64 {
+        if last_roll.elapsed() >= roll_every || current_mb >= cfg.trace_file_mb as u64 {
             last_roll = Instant::now();
-            match rotate(&dir, cfg.deep(), cfg.blackbox_file_mb, cfg.blackbox_buffer_kb) {
+            match rotate(&dir, cfg.deep(), cfg.trace_file_mb, cfg.trace_buffer_kb) {
                 Ok(f) => info.file = f.display().to_string(),
                 Err(e) if stuck().is_some() => report(ctx, Some(format!("{e:#}"))),
-                Err(e) => ctx.status("blackbox", "warn", format!("{e:#}")),
+                Err(e) => ctx.status("trace", "warn", format!("{e:#}")),
             }
         }
         if last_prune.elapsed() >= Duration::from_secs(60) {
             last_prune = Instant::now();
-            let (n, freed) = prune(&dir, cfg.blackbox_max_mb * 1048576);
+            let (n, freed) = prune(&dir, cfg.trace_max_mb * 1048576);
             if n > 0 {
                 log::debug!("detailed trace pruned {n} files ({} MB)", freed / 1048576);
             }
@@ -616,6 +666,35 @@ mod guard_tests {
 }
 
 #[cfg(test)]
+mod migrate_tests {
+    use super::*;
+
+    #[test]
+    fn old_blackbox_folders_move_to_trace() {
+        let d = tempfile::tempdir().unwrap();
+        let paths = bbx_core::paths::Paths::at(d.path());
+        let old = d.path().join("blackbox");
+        std::fs::create_dir_all(&old).unwrap();
+        std::fs::write(old.join("bb-1.etl"), b"a").unwrap();
+        let inc = paths.incidents().join("20261208-1");
+        std::fs::create_dir_all(inc.join("blackbox")).unwrap();
+        std::fs::write(inc.join("blackbox").join("bb-1.etl"), b"b").unwrap();
+
+        migrate_legacy_folders(&paths);
+        assert!(!old.exists());
+        assert_eq!(std::fs::read(paths.trace().join("bb-1.etl")).unwrap(), b"a");
+        assert_eq!(std::fs::read(inc.join("trace").join("bb-1.etl")).unwrap(), b"b");
+
+        // trace\ already there (a newer start made it): files are merged in.
+        std::fs::create_dir_all(&old).unwrap();
+        std::fs::write(old.join("bb-2.etl"), b"c").unwrap();
+        migrate_legacy_folders(&paths);
+        assert!(!old.exists());
+        assert!(paths.trace().join("bb-1.etl").exists() && paths.trace().join("bb-2.etl").exists());
+    }
+}
+
+#[cfg(test)]
 mod probe {
     use super::*;
 
@@ -637,7 +716,7 @@ mod probe {
             p.flush_timer = 1;
             p.enable_flags = flags;
         }
-        let name = wide("BlackBox-Probe");
+        let name = wide("Blackbox-Probe");
         let mut h = 0u64;
         let rc = unsafe { StartTraceW(&mut h, name.as_ptr(), pb.props()) };
         if rc == 0 {

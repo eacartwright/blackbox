@@ -3,7 +3,7 @@
 //! performs maintenance. Used by both the Windows service and `bbx run`.
 
 use anyhow::Result;
-use bbx_collect::{blackbox, bootinfo, detect, devices, etwlive, eventlog, evidence, pdh, process, system, util, Ctx, Stop};
+use bbx_collect::{trace, bootinfo, detect, devices, etwlive, eventlog, evidence, pdh, process, system, util, Ctx, Stop};
 use bbx_core::classifier::{self, ClassifierInput, HeartbeatPoint};
 use bbx_core::config::Config;
 use bbx_core::journal::{self, JournalOptions, JournalWriter};
@@ -107,7 +107,7 @@ pub fn run(stop: Arc<Stop>, system_shutdown: Arc<AtomicBool>, opts: RunOptions) 
         spawn_supervised(ctx.clone(), "pdh", pdh::run),
         spawn_supervised(ctx.clone(), "devices", devices::run),
         spawn_supervised(ctx.clone(), "eventlog", eventlog::run),
-        spawn_supervised(ctx.clone(), "blackbox", blackbox::run),
+        spawn_supervised(ctx.clone(), "trace", trace::run),
         spawn_supervised(ctx.clone(), "etwlive", etwlive::run),
         spawn_supervised(ctx.clone(), "hardware", bbx_collect::hardware::run),
         spawn_supervised(ctx.clone(), "pktmon", bbx_collect::pktmon::run),
@@ -331,7 +331,7 @@ fn prune_all(ctx: &Ctx) {
     if let Err(e) = journal::prune(&ctx.paths.journal(), cfg.journal_max_mb * 1048576 / scale, Some(min_ft)) {
         log::warn!("journal prune failed: {e:#}");
     }
-    blackbox::prune(&ctx.paths.blackbox(), cfg.blackbox_max_mb * 1048576 / scale);
+    trace::prune(&ctx.paths.trace(), cfg.trace_max_mb * 1048576 / scale);
     prune_incidents(&ctx.paths.incidents(), cfg.incidents_max_mb * 1048576 / scale);
 }
 

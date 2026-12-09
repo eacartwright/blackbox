@@ -6,13 +6,13 @@
 //!   records.jsonl     every journal record in the range
 //!   verdict.json      the latest shutdown verdict
 //!   eventlogs\*.evtx  System and Application for the range
-//!   blackbox\*.etl    trace files overlapping the range (open in WPA)
+//!   trace\*.etl       trace files overlapping the range (open in WPA)
 //!   dumps\*.dmp       minidumps written in the range
 //!   incident\...      the incident folder (when exporting an incident)
 
 use crate::report;
 use anyhow::{anyhow, bail, Context, Result};
-use bbx_collect::{blackbox, bootinfo, eventlog};
+use bbx_collect::{trace, bootinfo, eventlog};
 use bbx_core::journal;
 use bbx_core::paths::Paths;
 use bbx_core::records::{self as rec, type_name};
@@ -104,7 +104,7 @@ pub fn export(paths: &Paths, o: ExportOptions) -> Result<PathBuf> {
     }
     let mut etl_bytes = 0u64;
     if o.include_etl {
-        for f in blackbox::list_files(&paths.blackbox()) {
+        for f in trace::list_files(&paths.trace()) {
             if f.modified_ft < o.from_ft || f.created_ft > o.to_ft {
                 continue;
             }
@@ -113,7 +113,7 @@ pub fn export(paths: &Paths, o: ExportOptions) -> Result<PathBuf> {
                 continue;
             }
             etl_bytes += f.size;
-            add_file(&mut zip, &f.path, &format!("blackbox/{name}"), big)?;
+            add_file(&mut zip, &f.path, &format!("trace/{name}"), big)?;
         }
     }
     for d in dumps_in(o.from_ft, o.to_ft + 3600 * FT_PER_SEC) {
@@ -132,7 +132,7 @@ pub fn export(paths: &Paths, o: ExportOptions) -> Result<PathBuf> {
         "at": fmt_utc(o.at_ft),
         "incident": o.incident,
         "record_counts": counts,
-        "blackbox_etl_bytes": etl_bytes,
+        "trace_etl_bytes": etl_bytes,
         "formats": "records.jsonl: one JSON object per line {seq,time,type,data}; see docs/ARCHITECTURE.md for record schemas",
     });
     zip.write_all(serde_json::to_vec_pretty(&manifest)?.as_slice())?;

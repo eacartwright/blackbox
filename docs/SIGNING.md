@@ -58,7 +58,7 @@ With an OV certificate on a token or cloud service, the command is the same `sig
 Check the result:
 
 ```powershell
-signtool verify /pa /v dist\Blackbox-Setup-0.1.2.exe
+signtool verify /pa /v dist\Blackbox-Setup-0.1.3.exe
 ```
 
 ## Sources

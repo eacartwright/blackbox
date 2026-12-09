@@ -79,7 +79,7 @@ design); `build.rs` in `bbx` and `bbx-agent` embeds them.
 Unattended, e.g. from Intune or a script:
 
 ```powershell
-Blackbox-Setup-0.1.2.exe /VERYSILENT /RECIPIENT=age1...
+Blackbox-Setup-0.1.3.exe /VERYSILENT /RECIPIENT=age1...
 ```
 
 Add `/MERGETASKS="!evidence"` to leave Windows logging settings alone, or

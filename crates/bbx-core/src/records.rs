@@ -28,7 +28,8 @@ pub enum RecordType {
     DeviceInventory = 21,
     EventLog = 22,
     Incident = 30,
-    BlackBox = 31,
+    /// The detailed trace session (started, rolled, pruned, ...).
+    Trace = 31,
     NetFlows = 40,
     DnsQueries = 41,
     DiskActivity = 42,
@@ -46,7 +47,7 @@ impl RecordType {
         Self::ShutdownVerdict, Self::Note, Self::CollectorStatus, Self::SystemSample,
         Self::PoolSample, Self::ProcessSample, Self::ProcessStart, Self::ProcessEnd,
         Self::PdhSample, Self::Device, Self::DeviceInventory, Self::EventLog,
-        Self::Incident, Self::BlackBox, Self::NetFlows, Self::DnsQueries,
+        Self::Incident, Self::Trace, Self::NetFlows, Self::DnsQueries,
         Self::DiskActivity, Self::FileActivity, Self::RegistryActivity, Self::DriverLoad,
         Self::DiskHealth, Self::Power, Self::UserEvent,
     ];
@@ -74,7 +75,7 @@ impl RecordType {
             Self::DeviceInventory => "DeviceInventory",
             Self::EventLog => "EventLog",
             Self::Incident => "Incident",
-            Self::BlackBox => "BlackBox",
+            Self::Trace => "Trace",
             Self::NetFlows => "NetFlows",
             Self::DnsQueries => "DnsQueries",
             Self::DiskActivity => "DiskActivity",
@@ -88,6 +89,10 @@ impl RecordType {
     }
 
     pub fn from_name(s: &str) -> Option<Self> {
+        // Bundles from 0.1.2 and earlier call the trace records "BlackBox".
+        if s.eq_ignore_ascii_case("BlackBox") {
+            return Some(Self::Trace);
+        }
         Self::ALL.iter().copied().find(|t| t.name().eq_ignore_ascii_case(s))
     }
 }
@@ -396,7 +401,7 @@ pub struct Incident {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]
-pub struct BlackBox {
+pub struct TraceSession {
     /// "started" | "adopted" | "rolled" | "pruned" | "linked" | "error"
     pub action: String,
     #[serde(default)]

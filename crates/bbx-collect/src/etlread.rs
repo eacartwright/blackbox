@@ -393,7 +393,7 @@ pub fn read(files: &[PathBuf], q: Query) -> Result<(Vec<EtlRow>, EtlStats)> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::blackbox::{ControlTraceW, EnableTraceEx2, PropsBuf, StartTraceW, CONTROL_STOP, ENABLE_PROVIDER};
+    use crate::trace::{ControlTraceW, EnableTraceEx2, PropsBuf, StartTraceW, CONTROL_STOP, ENABLE_PROVIDER};
     use crate::util::wide;
 
     /// Record a tiny user-mode trace (no admin needed) with the DNS-Client
@@ -402,7 +402,7 @@ mod tests {
     fn reads_back_a_recorded_trace() {
         let dir = tempfile::tempdir().unwrap();
         let file = dir.path().join("t.etl");
-        let name = wide("BlackBox-Test-EtlRead");
+        let name = wide("Blackbox-Test-EtlRead");
         let mut pb = PropsBuf::new();
         unsafe { ControlTraceW(0, name.as_ptr(), pb.props(), CONTROL_STOP) };
         let mut pb = PropsBuf::new();
@@ -420,7 +420,7 @@ mod tests {
             eprintln!("skipping: cannot start a user trace here ({rc})");
             return;
         }
-        let dns = crate::blackbox::Guid { d1: 0x1C95126E, d2: 0x7EEA, d3: 0x49A9, d4: [0xA3, 0xFE, 0xA3, 0x78, 0xB0, 0x3D, 0xDB, 0x4D] };
+        let dns = crate::trace::Guid { d1: 0x1C95126E, d2: 0x7EEA, d3: 0x49A9, d4: [0xA3, 0xFE, 0xA3, 0x78, 0xB0, 0x3D, 0xDB, 0x4D] };
         unsafe { EnableTraceEx2(h, &dns, ENABLE_PROVIDER, 4, u64::MAX, 0, 0, std::ptr::null()) };
         let host = format!("bbx-etl-{}.example.invalid", std::process::id());
         use std::net::ToSocketAddrs;

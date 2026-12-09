@@ -13,7 +13,7 @@
 //! Events we don't use (file reads, registry queries, ...) are rejected by
 //! (provider, opcode) before any decoding, which keeps the cost low.
 
-use crate::blackbox::{
+use crate::trace::{
     ControlTraceW, EnableTraceEx2, Guid, PropsBuf, StartTraceW, CONTROL_QUERY, CONTROL_STOP, ENABLE_PROVIDER,
     ERROR_ACCESS_DENIED, ERROR_WMI_INSTANCE_NOT_FOUND, EVENT_TRACE_SYSTEM_LOGGER_MODE, F_DISK_FILE_IO, F_DISK_IO,
     F_FILE_IO_INIT, F_IMAGE_LOAD, F_NETWORK_TCPIP, F_PROCESS, F_REGISTRY, F_THREAD,
@@ -35,7 +35,9 @@ use std::sync::atomic::Ordering;
 use std::time::{Duration, Instant};
 use windows_sys::Win32::System::Diagnostics::Etw::{EVENT_RECORD, EVENT_TRACE_LOGFILEW};
 
-pub const LIVE_SESSION: &str = "BlackBox-Live";
+pub const LIVE_SESSION: &str = "Blackbox-Live";
+/// Its name in 0.1.2 and earlier (stopped by install / `bbx stop`).
+pub const LEGACY_LIVE_SESSION: &str = "BlackBox-Live";
 
 #[link(name = "advapi32", kind = "raw-dylib")]
 extern "system" {
@@ -67,7 +69,7 @@ pub(crate) const G_DNS: u128 = 0x1c95126e_7eea_49a9_a3fe_a378b03ddb4d;
 const WINDOW: Duration = Duration::from_secs(10);
 const MAX_MAP: usize = 200_000;
 
-fn control(name: &str, code: u32) -> std::result::Result<crate::blackbox::SessionInfo, u32> {
+fn control(name: &str, code: u32) -> std::result::Result<crate::trace::SessionInfo, u32> {
     let mut pb = PropsBuf::new();
     let n = wide(name);
     let rc = unsafe { ControlTraceW(0, n.as_ptr(), pb.props(), code) };
@@ -75,7 +77,7 @@ fn control(name: &str, code: u32) -> std::result::Result<crate::blackbox::Sessio
         return Err(rc);
     }
     let p = pb.props();
-    Ok(crate::blackbox::SessionInfo {
+    Ok(crate::trace::SessionInfo {
         running: true,
         events_lost: p.events_lost,
         log_buffers_lost: p.real_time_buffers_lost,
@@ -634,7 +636,7 @@ mod tests {
 
     #[test]
     fn live_dns_queries_are_decoded() {
-        let name = "BlackBox-Test-DNS";
+        let name = "Blackbox-Test-DNS";
         if let Err(e) = start_dns_only(name) {
             eprintln!("skipping: cannot start a user ETW session here ({e})");
             return;

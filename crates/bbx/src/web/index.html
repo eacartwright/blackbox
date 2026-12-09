@@ -444,6 +444,14 @@ function table(cols, rows, attrs) {
   return `<table><tr>${cols.map(c => `<th>${esc(c[0])}</th>`).join("")}</tr>${rows.map(r => `<tr${attrs ? " " + attrs(r) : ""}>${cols.map(c => `<td class="${c[2] || ""}">${esc(c[1](r))}</td>`).join("")}</tr>`).join("")}</table>`;
 }
 
+// "What happened" to a file or registry key, in words: counts become
+// "created", "written ×3", ... (one row sums a few seconds of activity).
+const did = (n, word) => n ? (n > 1 ? `${word} ×${n}` : word) : "";
+const said = (...parts) => parts.filter(Boolean).join(", ");
+// creates = opened to create or overwrite (CREATE, SUPERSEDE, OVERWRITE).
+const fileWhat = r => said(did(r.creates, "created/overwritten"), did(r.writes, "written"), did(r.renames, "renamed"), did(r.deletes, "deleted"));
+const regWhat = r => said(did(r.creates, "key created"), did(r.sets, "value set"), did(r.deletes, "deleted"));
+
 async function renderMoment(p) {
   const m = await api(`/api/moment?t=${playhead}&span=5`);
   if (tab !== "moment") return;
@@ -456,8 +464,8 @@ async function renderMoment(p) {
    <div class="card"><h3>Processes (nearest sample)</h3>${table([["Process", r => r.name], ["PID", r => r.pid, "n"], ["CPU %", r => num(r.cpu, 1), "n"], ["Private MB", r => num(r.private_mb), "n"], ["Working set MB", r => num(r.ws_mb), "n"], ["Handles", r => num(r.handles), "n"], ["I/O KB/s", r => num(r.io_kbs), "n"]], m.procs)}</div>
    <div class="card"><h3>Events ±5 s</h3>${table([["Time", e => fmtT(e.t, true), "m"], ["What", e => e.title], ["Detail", e => e.detail, "w"]], m.events)}</div>
    <div class="card"><h3>Slowest disk I/O</h3>${table([["Max ms", r => num(r.max_ms, 1), "n"], ["Process", r => `${r.proc}(${r.pid})`], ["File", r => r.file, "w"], ["R/W", r => `${r.reads}/${r.writes}`, "n"]], sortBy(m.disk, r => r.max_ms).slice(0, 15))}</div>
-   <div class="card"><h3>Files written / deleted</h3>${table([["Process", r => r.proc], ["Path", r => r.path, "w"], ["KB", r => num(r.write_bytes / 1024), "n"], ["New/Del/Ren", r => `${r.creates}/${r.deletes}/${r.renames}`, "n"]], sortBy(m.files, r => r.write_bytes + 4096 * (r.deletes + r.renames)).slice(0, 15))}</div>
-   <div class="card"><h3>Registry writes</h3>${table([["Process", r => r.proc], ["Key", r => r.key + (r.value ? " : " + r.value : ""), "w"], ["Set/New/Del", r => `${r.sets}/${r.creates}/${r.deletes}`, "n"]], m.registry.slice(0, 15))}</div>
+   <div class="card"><h3>Files changed</h3>${table([["Process", r => r.proc], ["Path", r => r.path, "w"], ["What happened", fileWhat], ["KB written", r => r.write_bytes ? num(r.write_bytes / 1024) : "", "n"]], sortBy(m.files, r => r.write_bytes + 4096 * (r.deletes + r.renames)).slice(0, 15))}</div>
+   <div class="card"><h3>Registry writes</h3>${table([["Process", r => r.proc], ["Key", r => r.key + (r.value ? " : " + r.value : ""), "w"], ["What happened", regWhat]], m.registry.slice(0, 15))}</div>
    <div class="card"><h3>Network</h3>${table([["Process", r => r.proc], ["Remote", r => `${r.proto} ${r.remote}`, "w"], ["Sent KB", r => num(r.sent / 1024), "n"], ["Recv KB", r => num(r.recv / 1024), "n"], ["Retrans", r => r.retrans, "n"]], sortBy(m.net, r => r.sent + r.recv).slice(0, 15))}</div>
    <div class="card"><h3>DNS</h3>${table([["Process", r => r.proc], ["Name", r => r.name, "w"], ["Status", r => r.status ? r.status : "ok"], ["Count", r => r.count, "n"]], m.dns.slice(0, 15))}</div>
    <div class="card"><h3>Disks · CPU · thermal</h3>${table([["Disk", r => r.disk], ["ms", r => num(r.ms, 1), "n"], ["Queue", r => num(r.queue, 1), "n"], ["MB/s", r => num(r.bps / 1048576, 1), "n"], ["Idle %", r => num(r.idle_pct), "n"]], pdh.disks || [])}

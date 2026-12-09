@@ -221,11 +221,10 @@ enum Cmd {
         #[arg(short, long)]
         out: Option<std::path::PathBuf>,
     },
-    /// Detailed trace (ETW session) control. Was `bbx blackbox`, still accepted.
-    #[command(name = "trace", alias = "blackbox")]
-    Blackbox {
+    /// Detailed trace (ETW session) control.
+    Trace {
         #[command(subcommand)]
-        action: BlackboxCmd,
+        action: TraceCmd,
     },
     /// Entry point used by the Windows service manager.
     #[command(hide = true)]
@@ -263,7 +262,7 @@ enum DiagCmd {
 }
 
 #[derive(Subcommand)]
-enum BlackboxCmd {
+enum TraceCmd {
     /// Show the session state and files.
     Status,
     /// Close the current .etl file and start the next.
@@ -477,10 +476,10 @@ fn main() {
             Ok(())
         }),
         Cmd::Diag { what: DiagCmd::Live { secs } } => cli::diag_live(secs),
-        Cmd::Blackbox { action } => match action {
-            BlackboxCmd::Status => cli::blackbox_status(),
-            BlackboxCmd::Roll => bbx_collect::blackbox::roll(),
-            BlackboxCmd::Stop => bbx_collect::blackbox::stop(),
+        Cmd::Trace { action } => match action {
+            TraceCmd::Status => cli::trace_status(),
+            TraceCmd::Roll => bbx_collect::trace::roll(),
+            TraceCmd::Stop => bbx_collect::trace::stop(),
         },
         Cmd::Service => service::run_dispatcher(),
     };

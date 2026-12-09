@@ -24,7 +24,7 @@ impl Paths {
     }
 
     pub fn journal(&self) -> PathBuf { self.root.join("journal") }
-    pub fn blackbox(&self) -> PathBuf { self.root.join("blackbox") }
+    pub fn trace(&self) -> PathBuf { self.root.join("trace") }
     pub fn incidents(&self) -> PathBuf { self.root.join("incidents") }
     pub fn state(&self) -> PathBuf { self.root.join("state") }
     pub fn triggers(&self) -> PathBuf { self.root.join("triggers") }
@@ -37,7 +37,7 @@ impl Paths {
     pub fn eventlog_bookmarks(&self) -> PathBuf { self.state().join("eventlog-bookmarks.json") }
 
     pub fn ensure(&self) -> std::io::Result<()> {
-        for d in [self.journal(), self.blackbox(), self.incidents(), self.state(), self.triggers(), self.logs(), self.public()] {
+        for d in [self.journal(), self.trace(), self.incidents(), self.state(), self.triggers(), self.logs(), self.public()] {
             std::fs::create_dir_all(d)?;
         }
         Ok(())
