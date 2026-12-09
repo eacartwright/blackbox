@@ -15,7 +15,7 @@ list for the next session.
   `icacls C:\ProgramData\Blackbox` shows only SYSTEM and Administrators.
 - [ ] **A real Claude call.** The client is tested only against a mock server.
   Set `ANTHROPIC_API_KEY` and run `bbx analyze <bundle>`, or use the viewer's
-  Claude tab, then judge the answer's quality on a real incident.
+  Analysis tab, then judge the answer's quality on a real incident.
 - [ ] **pktmon ring**, elevated: set `"packet_capture": true` in
   `C:\ProgramData\Blackbox\config.json`, restart the service, mark an
   incident, and confirm the incident folder gets a `packets.pcapng` that
@@ -35,7 +35,7 @@ list for the next session.
   `.zip.age` and the Blackbox Viewer file picker; the setup's key pages (new
   key, existing key file, API key) and the public key on its last page; the
   viewer asking for the key file (no key yet, and a bundle made for another
-  key) and the Claude tab's API key box. Only the CLI and the `/api/apikey`
+  key) and the Analysis tab's API key box. Only the CLI and the `/api/apikey`
   endpoint were tested.
 
 ## 2. Known issues and rough edges

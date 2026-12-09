@@ -316,7 +316,7 @@ the technician key) or, with `--local`, straight from the journal.
   situation report), capped at about 220k characters with an explicit note
   if the timeline had to be shortened. It is exactly what `bbx analyze`
   sends, so a technician can review or redact it first.
-- **Claude analysis** (`bbx analyze`, or the viewer's Claude tab): one
+- **Claude analysis** (`bbx analyze`, or the viewer's Analysis tab): one
   streamed Messages API request (`claude-opus-5-5` by default, adaptive
   thinking, effort `high`) with a fixed system prompt that asks for what
   happened, ranked causes with confidence and evidence, what is ruled out,
@@ -326,7 +326,7 @@ the technician key) or, with `--local`, straight from the journal.
   "default"`); refusals, rate limits, 5xx and transport errors are retried
   or reported clearly. Credentials come from `ANTHROPIC_API_KEY` (or
   `ANTHROPIC_AUTH_TOKEN`) on the technician's machine, else from
-  `%APPDATA%\Blackbox\anthropic.key`, which the viewer's Claude tab (POST
+  `%APPDATA%\Blackbox\anthropic.key`, which the viewer's Analysis tab (POST
   `/api/apikey`) or the technician setup writes; nothing is sent unless the
   technician asks.
 - **Trace drill-down**: an offline ETW reader replays the `.etl` files

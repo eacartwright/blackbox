@@ -246,10 +246,10 @@ begin
   end;
 
   ApiPage := CreateInputQueryPage(TechFilePage.ID,
-    'Claude analysis',
+    'Analysis',
     'Let the viewer ask Claude what went wrong (optional).',
     'Paste your Anthropic API key (it starts with sk-ant-). It''s saved on this PC only. ' +
-    'You can skip this and add it later in the viewer''s Claude analysis tab.');
+    'You can skip this and add it later in the viewer''s Analysis tab.');
   ApiPage.Add('API key:', True);
   if ExpandConstant('{param:APIKEY|}') <> '' then
     ApiPage.Values[0] := Trim(GetFirstLine(ExpandConstant('{param:APIKEY|}')));

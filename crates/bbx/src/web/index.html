@@ -386,7 +386,7 @@ function renderSuspects() {
 }
 
 // ------------------------------------------------------------ tabs
-const TABS = [["moment", "At this moment"], ["timeline", "Timeline"], ["etl", "Detailed trace"], ["screens", "Screens"], ["ai", "Claude analysis"], ["report", "Report"]];
+const TABS = [["moment", "At this moment"], ["timeline", "Timeline"], ["etl", "Detailed trace"], ["screens", "Screens"], ["report", "Report"], ["ai", "Analysis"]];
 function selectTab(t) { tab = t; document.querySelectorAll("#tabs button").forEach(b => b.classList.toggle("on", b.dataset.t === t)); renderTab(); }
 $("tabs").innerHTML = TABS.map(([k, l]) => `<button data-t="${k}">${l}</button>`).join("");
 document.querySelectorAll("#tabs button").forEach(b => b.onclick = () => selectTab(b.dataset.t));

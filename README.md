@@ -140,7 +140,7 @@ because the recordings are readable only by administrators):
 
 That opens the viewer in your browser. For reading room, drag the bar under
 the chart, press **C** for a compact strip of event markers, or **S** to hide
-the suspects; **←/→** step the playhead 5 seconds (**Shift** for 1 minute). It has the timeline with playback, ranked suspects, trace drill-down and screenshots. Its **Claude analysis** tab explains what happened once it has an Anthropic API
+the suspects; **←/→** step the playhead 5 seconds (**Shift** for 1 minute). It has the timeline with playback, ranked suspects, trace drill-down and screenshots. Its **Analysis** tab (the last one) asks Claude to explain what happened once it has an Anthropic API
 key: paste it in that tab (or in the technician setup) and it's saved in
 `%APPDATA%\Blackbox\anthropic.key`, next to the technician key; **Change API
 key** replaces it. `ANTHROPIC_API_KEY`, if set, takes precedence. The same analysis from the command line:
