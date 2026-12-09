@@ -105,7 +105,7 @@ All user-facing text of the tray agent is in `crates/bbx-agent/src/main.rs`:
 | Tooltip when recording / stopped | `TIP_RECORDING`, `TIP_STOPPED` constants |
 | "Needs a restart" tooltip and notification (detailed trace stuck) | `TIP_NEEDS_RESTART`; `on_tick()`: the `balloon(...)` after `read_health` |
 | "Recording stopped / started" notifications | `on_tick()`: the `balloon(...)` after the service-state check |
-| "About Blackbox" dialog | `show_menu()`: the `MessageBoxW(...)` text and title |
+| "About Blackbox" dialog (version and icon included) | `about()` |
 | "Exit…" confirmation and "still running" notification | `exit()` |
 | "Send to technician…" confirmation and saved / not saved notifications | `send_to_technician()`, `export_done()` |
 | "View recordings…" refusal notification | `show_menu()`: `CMD_VIEW` |

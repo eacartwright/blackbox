@@ -262,6 +262,29 @@ fn remove_tray(hwnd: HWND) {
     unsafe { Shell_NotifyIconW(NIM_DELETE, &nid) };
 }
 
+/// Tray "About Blackbox": what it does, with the version and the Blackbox
+/// icon (MB_USERICON loads icon resource ICON_RECORDING from this exe).
+fn about(hwnd: HWND) {
+    let text = wide(&format!(
+        "Blackbox {}\n\nBlackbox records what this PC is doing so that freezes, crashes and slowdowns can be investigated afterwards.\n\nIf something goes wrong, use \"Capture Incident\" (or press Ctrl+Alt+Shift+B) right away. Your IT support will be able to see what happened just before.",
+        env!("CARGO_PKG_VERSION")
+    ));
+    let title = wide("About Blackbox");
+    let params = MSGBOXPARAMSW {
+        cbSize: std::mem::size_of::<MSGBOXPARAMSW>() as u32,
+        hwndOwner: hwnd,
+        hInstance: unsafe { GetModuleHandleW(std::ptr::null()) },
+        lpszText: text.as_ptr(),
+        lpszCaption: title.as_ptr(),
+        dwStyle: MB_OK | MB_USERICON,
+        lpszIcon: ICON_RECORDING as usize as *const u16,
+        dwContextHelpId: 0,
+        lpfnMsgBoxCallback: None,
+        dwLanguageId: 0,
+    };
+    unsafe { MessageBoxIndirectW(&params) };
+}
+
 /// The Blackbox icon at notification size (the big icon in the toast).
 fn balloon_icon() -> HICON {
     unsafe {
@@ -333,14 +356,7 @@ fn show_menu(hwnd: HWND) {
             CMD_EXIT => exit(hwnd),
             CMD_VIEW => view_recordings(hwnd),
             CMD_SEND => send_to_technician(hwnd),
-            CMD_ABOUT => {
-                MessageBoxW(
-                    hwnd,
-                    wide("Blackbox records what this PC is doing so that freezes, crashes and slowdowns can be investigated afterwards.\n\nIf something goes wrong, use \"Capture Incident\" (or press Ctrl+Alt+Shift+B) right away. Your IT support will be able to see what happened just before.").as_ptr(),
-                    wide("Blackbox").as_ptr(),
-                    MB_OK | MB_ICONINFORMATION,
-                );
-            }
+            CMD_ABOUT => about(hwnd),
             _ => {}
         }
     }
