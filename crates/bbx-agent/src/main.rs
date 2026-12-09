@@ -266,8 +266,9 @@ fn remove_tray(hwnd: HWND) {
 /// icon (MB_USERICON loads icon resource ICON_RECORDING from this exe).
 fn about(hwnd: HWND) {
     let text = wide(&format!(
-        "Blackbox {}\n\nBlackbox records what this PC is doing so that freezes, crashes and slowdowns can be investigated afterwards.\n\nIf something goes wrong, use \"Capture Incident\" (or press Ctrl+Alt+Shift+B) right away. Your IT support will be able to see what happened just before.",
-        env!("CARGO_PKG_VERSION")
+        "Blackbox {}\n© {} Evan Cartwright\n\nBlackbox records what this PC is doing so that freezes, crashes and slowdowns can be investigated afterwards.\n\nIf something goes wrong, use \"Capture Incident\" (or press Ctrl+Alt+Shift+B) right away. Your IT support will be able to see what happened just before.",
+        env!("CARGO_PKG_VERSION"),
+        env!("BBX_BUILD_YEAR")
     ));
     let title = wide("About Blackbox");
     let params = MSGBOXPARAMSW {

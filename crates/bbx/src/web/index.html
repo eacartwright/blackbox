@@ -68,6 +68,9 @@ td { overflow-wrap: break-word; }
 /* Long text (paths, keys, details) wraps anywhere; everything else keeps its width. */
 td.w { overflow-wrap: anywhere; min-width: 14em; }
 td.n { text-align: right; font-family: var(--mono); white-space: nowrap; }
+/* The row at the playhead (Timeline and Detailed trace tabs). */
+tr.now td { background: var(--soft); }
+tr.now td:first-child { box-shadow: inset 3px 0 var(--accent); }
 td.m { white-space: nowrap; }
 td.m, .m { font-family: var(--mono); }
 .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 560px), 1fr)); gap: 18px; }
@@ -361,11 +364,40 @@ function setView(a, b) {
   if (b - a < 2000) { const c = (a + b) / 2; a = c - 1000; b = c + 1000; }
   view = { from: a, to: b }; draw();
 }
-let momentTimer = null;
-function setPlayhead(t, quiet) {
+function setPlayhead(t) {
   playhead = t; draw();
-  clearTimeout(momentTimer);
-  momentTimer = setTimeout(() => { if (["moment", "screens"].includes(tab)) renderTab(); }, quiet ? 300 : 50);
+  followPlayhead();
+}
+
+// Keep the open tab in step with the playhead: on every step of playback
+// and on every click. One update at a time; if the playhead moved while one
+// was running, one more follows at once (so a slow tab skips steps instead
+// of falling behind, and a fast one shows every step).
+let following = false, followAgain = false;
+async function followPlayhead() {
+  if (following) { followAgain = true; return; }
+  following = true;
+  try {
+    do { followAgain = false; await syncTab(); } while (followAgain);
+  } finally { following = false; }
+}
+async function syncTab() {
+  try {
+    if (tab === "moment" || tab === "report") await renderTab();
+    else if (tab === "screens") syncScreens();
+    else if (tab === "timeline") syncTimeline();
+    else if (tab === "etl") await syncEtl();
+  } catch { }
+}
+
+// Mark the last row at or before the playhead (rows carry data-t) and
+// scroll it into view.
+function markNow(container, scroll) {
+  if (!container) return;
+  let now = null;
+  for (const tr of container.querySelectorAll("tr[data-t]")) { if (+tr.dataset.t <= playhead) now = tr; }
+  container.querySelectorAll("tr.now").forEach(tr => { if (tr !== now) tr.classList.remove("now"); });
+  if (now && !now.classList.contains("now")) { now.classList.add("now"); if (scroll) now.scrollIntoView({ block: "nearest" }); }
 }
 
 $("full").onclick = () => setView(INFO.from, INFO.to);
@@ -407,13 +439,14 @@ function selectTab(t) { tab = t; document.querySelectorAll("#tabs button").forEa
 $("tabs").innerHTML = TABS.map(([k, l]) => `<button data-t="${k}">${l}</button>`).join("");
 document.querySelectorAll("#tabs button").forEach(b => b.onclick = () => selectTab(b.dataset.t));
 
-function table(cols, rows) {
+function table(cols, rows, attrs) {
   if (!rows.length) return `<div class="note">None</div>`;
-  return `<table><tr>${cols.map(c => `<th>${esc(c[0])}</th>`).join("")}</tr>${rows.map(r => `<tr>${cols.map(c => `<td class="${c[2] || ""}">${esc(c[1](r))}</td>`).join("")}</tr>`).join("")}</table>`;
+  return `<table><tr>${cols.map(c => `<th>${esc(c[0])}</th>`).join("")}</tr>${rows.map(r => `<tr${attrs ? " " + attrs(r) : ""}>${cols.map(c => `<td class="${c[2] || ""}">${esc(c[1](r))}</td>`).join("")}</tr>`).join("")}</table>`;
 }
 
 async function renderMoment(p) {
   const m = await api(`/api/moment?t=${playhead}&span=5`);
+  if (tab !== "moment") return;
   const v = m.vitals;
   const sortBy = (arr, f) => [...arr].sort((a, b) => f(b) - f(a));
   const pdh = m.pdh || {};
@@ -432,6 +465,13 @@ async function renderMoment(p) {
   </div>`;
 }
 
+let tlBuild = null, tlView = null;
+function syncTimeline() {
+  if (!tlBuild) return;
+  if (tlView.from !== view.from || tlView.to !== view.to) tlBuild();
+  markNow($("tl"), true);
+}
+
 function renderTimeline(p) {
   p.innerHTML = `<div class="toolbar"><input id="tlq" type="text" placeholder="Filter…" style="width:260px">${LANES.map(([k, l]) => `<label><input type="checkbox" data-l="${k}" checked>${l}</label>`).join("")}<label><input type="checkbox" id="tlinfo">include info</label></div><div id="tl"></div>`;
   const go = () => {
@@ -439,11 +479,22 @@ function renderTimeline(p) {
     const rows = EVENTS.filter(e => e.t >= view.from && e.t <= view.to && lanes.includes(e.lane) && (info || e.sev > 0 || e.lane === "incident") && (!q || (e.title + " " + e.detail).toLowerCase().includes(q)));
     $("tl").innerHTML = rows.length ? `<table><tr><th>Time</th><th>Lane</th><th>What</th><th>Detail</th></tr>${rows.slice(0, 3000).map((e, i) => `<tr data-t="${e.t}" style="cursor:pointer"><td class="m">${fmtT(e.t, true)}</td><td>${esc(e.lane)}</td><td class="sev${e.sev}">${esc(e.title)}</td><td>${esc(e.detail)}</td></tr>`).join("")}</table>${rows.length > 3000 ? `<div class="note">${rows.length - 3000} more; zoom in.</div>` : ""}` : `<div class="note">Nothing in the visible range. Zoom out or include info events.</div>`;
     $("tl").querySelectorAll("tr[data-t]").forEach(tr => tr.onclick = () => setPlayhead(+tr.dataset.t));
+    tlView = { ...view };
+    markNow($("tl"), false);
   };
+  tlBuild = go;
   p.querySelectorAll("input").forEach(i => i.oninput = go); go();
 }
 
+let etlLoad = null, etlRange = null;
+async function syncEtl() {
+  if (!etlRange) return;
+  if (playhead < etlRange.from || playhead > etlRange.to) await etlLoad();
+  markNow($("eo"), true);
+}
+
 function renderEtl(p) {
+  etlRange = null;
   if (!INFO.etl_files) { p.innerHTML = `<div class="empty">This dataset has no trace files. Export without --no-etl to include them.</div>`; return; }
   const kinds = ["process", "file", "registry", "network", "disk", "image", "dns", "other"];
   p.innerHTML = `<div class="toolbar"><span>Window: playhead ±</span><input id="ew" type="number" value="5" min="1" max="150" style="width:64px"><span>s</span>
@@ -451,25 +502,48 @@ function renderEtl(p) {
     ${kinds.map(k => `<label><input type="checkbox" data-k="${k}" ${["process", "file", "registry", "network", "disk", "dns"].includes(k) ? "checked" : ""}>${k}</label>`).join("")}
     <label title="File reads, registry queries/opens, directory listings"><input type="checkbox" id="er">reads</label>
     <button class="primary" id="eg">Load</button></div><div id="eo"><div class="note">Pick a moment on the chart, then Load. Reads the kernel trace for the window: every process start/exit, file, registry, network and disk operation.</div></div>`;
-  $("eg").onclick = async () => {
+  // Loads playhead ± window. After the first Load the tab follows the
+  // playhead (syncEtl), loading again only when it leaves the window.
+  etlLoad = async () => {
+    if (tab !== "etl") return;
     const w = Math.min(150, Math.max(1, +$("ew").value)) * 1000, ks = [...p.querySelectorAll("[data-k]")].filter(c => c.checked).map(c => c.dataset.k).join(",");
-    $("eo").innerHTML = `<div class="note">Reading the detailed trace…</div>`;
+    const at = playhead;
+    etlRange = { from: at - w, to: at + w };
+    if (!$("eo").querySelector("table")) $("eo").innerHTML = `<div class="note">Reading the detailed trace…</div>`;
     try {
-      const r = await api(`/api/etl?from=${playhead - w}&to=${playhead + w}&kinds=${ks}&reads=${$("er").checked ? 1 : 0}&q=${encodeURIComponent($("eq").value)}`);
+      const r = await api(`/api/etl?from=${at - w}&to=${at + w}&kinds=${ks}&reads=${$("er").checked ? 1 : 0}&q=${encodeURIComponent($("eq").value)}`);
+      if (tab !== "etl") return;
       if (r.error) { $("eo").innerHTML = `<div class="note">${esc(r.error)}</div>`; return; }
       const s = r.stats;
-      $("eo").innerHTML = `<div class="note">${num(s.rows)} rows from ${num(s.events)} events in ${s.files} file(s)${s.truncated ? " (truncated at 20,000: narrow the window or filter)" : ""}.</div>` +
-        table([["Time", x => fmtT(x.t, true), "m"], ["Process", x => `${x.proc || "?"}(${x.pid})`], ["Operation", x => x.op], ["Path", x => x.path], ["Detail", x => x.detail]], r.rows.slice(0, 5000));
-    } catch (e) { $("eo").innerHTML = `<div class="note">${esc(e.message)}</div>`; }
+      $("eo").innerHTML = `<div class="note">${fmtT(at - w)}–${fmtT(at + w)}: ${num(s.rows)} rows from ${num(s.events)} events in ${s.files} file(s)${s.truncated ? " (truncated at 20,000: narrow the window or filter)" : ""}.</div>` +
+        table([["Time", x => fmtT(x.t, true), "m"], ["Process", x => `${x.proc || "?"}(${x.pid})`], ["Operation", x => x.op], ["Path", x => x.path], ["Detail", x => x.detail]], r.rows.slice(0, 5000), x => `data-t="${x.t}"`);
+      markNow($("eo"), false);
+    } catch (e) { if (tab === "etl") $("eo").innerHTML = `<div class="note">${esc(e.message)}</div>`; }
   };
+  $("eg").onclick = etlLoad;
 }
 
 function renderScreens(p) {
   const sc = INFO.screens;
   if (!sc.length) { p.innerHTML = `<div class="empty">No screenshots in this dataset (screenshots are off by default; enable "screenshots" in the client's config.json).</div>`; return; }
+  const ni = nearestScreen();
+  p.innerHTML = `<div class="screens">${sc.map((t, i) => `<figure data-i="${i}" class="${i === ni ? "near" : ""}"><img src="/api/screen?i=${i}&k=${encodeURIComponent(K)}" alt=""><figcaption>${fmtT(t)}</figcaption></figure>`).join("")}</div><img id="big" data-i="${ni}" src="/api/screen?i=${ni}&k=${encodeURIComponent(K)}" alt="">`;
+  p.querySelectorAll("figure").forEach(f => f.onclick = () => setPlayhead(sc[+f.dataset.i]));
+}
+
+function nearestScreen() {
+  const sc = INFO.screens;
   let ni = 0; sc.forEach((t, i) => { if (Math.abs(t - playhead) < Math.abs(sc[ni] - playhead)) ni = i; });
-  p.innerHTML = `<div class="screens">${sc.map((t, i) => `<figure data-i="${i}" class="${i === ni ? "near" : ""}"><img src="/api/screen?i=${i}&k=${encodeURIComponent(K)}" alt=""><figcaption>${fmtT(t)}</figcaption></figure>`).join("")}</div><img id="big" src="/api/screen?i=${ni}&k=${encodeURIComponent(K)}" alt="">`;
-  p.querySelectorAll("figure").forEach(f => f.onclick = () => { $("big").src = `/api/screen?i=${f.dataset.i}&k=${encodeURIComponent(K)}`; setPlayhead(sc[+f.dataset.i]); });
+  return ni;
+}
+
+function syncScreens() {
+  const big = $("big");
+  if (!big || !INFO.screens.length) return;
+  const ni = nearestScreen();
+  if (+big.dataset.i === ni) return;
+  $("panel").querySelectorAll(".screens figure").forEach(f => f.classList.toggle("near", +f.dataset.i === ni));
+  big.dataset.i = ni; big.src = `/api/screen?i=${ni}&k=${encodeURIComponent(K)}`;
 }
 
 function md(src) {
@@ -536,7 +610,10 @@ async function renderAi(p) {
   if (running) aiPoll = setTimeout(() => { if (tab === "ai") renderAi(p); }, 900);
 }
 
-async function renderReport(p) { p.innerHTML = `<pre>${esc(await api(`/api/report?t=${playhead}`))}</pre>`; }
+async function renderReport(p) {
+  const text = await api(`/api/report?t=${playhead}`);
+  if (tab === "report") p.innerHTML = `<pre>${esc(text)}</pre>`;
+}
 
 async function renderTab() {
   const p = $("panel");
