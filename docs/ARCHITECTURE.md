@@ -284,7 +284,11 @@ folder (open in Wireshark) and starts a new one.
 
 ### Encrypted bundles (phase 3)
 
-`bbx keygen` creates an age (X25519) key pair for a technician. With
+`bbx keygen` creates an age (X25519) key pair for a technician (the
+technician setup runs it, or `bbx import-key` for a key file they already
+have). The key file may hold several keys: importing adds to it, and the
+viewer asks for a key file when an encrypted bundle can't be opened with the
+saved ones (`crypto::WrongKey`), checks it, and imports it. With
 `export_recipients` in config.json (or `--recipient`), `bbx export` encrypts
 the bundle to those keys and deletes the plaintext; `bbx decrypt` (or the
 standard `age` tool) opens it.
@@ -321,8 +325,10 @@ the technician key) or, with `--local`, straight from the journal.
   reuse it. Server-side refusal fallbacks are enabled (`fallbacks:
   "default"`); refusals, rate limits, 5xx and transport errors are retried
   or reported clearly. Credentials come from `ANTHROPIC_API_KEY` (or
-  `ANTHROPIC_AUTH_TOKEN`) on the technician's machine; nothing is sent
-  unless the technician asks.
+  `ANTHROPIC_AUTH_TOKEN`) on the technician's machine, else from
+  `%APPDATA%\Blackbox\anthropic.key`, which the viewer's Claude tab (POST
+  `/api/apikey`) or the technician setup writes; nothing is sent unless the
+  technician asks.
 - **Trace drill-down**: an offline ETW reader replays the `.etl` files
   for a window of up to 5 minutes and returns Procmon-style rows: process
   start/exit with command lines, image loads, file create/write/delete/

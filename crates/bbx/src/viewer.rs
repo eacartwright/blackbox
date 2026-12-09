@@ -348,6 +348,15 @@ fn handle(srv: Arc<Srv>, mut req: Request) {
             let job = st.ai.lock().unwrap().clone();
             json_resp(req, &job)
         }
+        (Method::Post, "/api/apikey") => {
+            let mut body = String::new();
+            let _ = req.as_reader().take(4 * 1024).read_to_string(&mut body);
+            let v: Value = serde_json::from_str(&body).unwrap_or(Value::Null);
+            match ai::save_api_key(v.get("key").and_then(|k| k.as_str()).unwrap_or("")) {
+                Ok(()) => json_resp(req, &json!({"ok": true})),
+                Err(e) => json_resp(req, &json!({"ok": false, "error": format!("{e:#}")})),
+            }
+        }
         (Method::Post, "/api/ai") => {
             let mut body = String::new();
             let _ = req.as_reader().take(16 * 1024).read_to_string(&mut body);
@@ -377,6 +386,7 @@ fn info(st: &State) -> Value {
         "counts": counts,
         "model": st.model,
         "ai_available": ai::credentials().is_ok(),
+        "ai_key_from_env": ai::key_from_env(),
         "digest_chars": st.digest.lock().unwrap().as_ref().map(|d| d.len()),
     })
 }

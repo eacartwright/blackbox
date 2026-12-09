@@ -7,7 +7,7 @@
 //! Credentials: ANTHROPIC_API_KEY (x-api-key) or ANTHROPIC_AUTH_TOKEN
 //! (Bearer). ANTHROPIC_BASE_URL overrides the endpoint (tests, proxies).
 
-use anyhow::{anyhow, bail, Result};
+use anyhow::{anyhow, bail, Context, Result};
 use serde_json::{json, Value};
 use std::io::{BufRead, BufReader};
 use std::sync::Arc;
@@ -90,6 +90,26 @@ pub fn credentials() -> Result<Credentials> {
 /// key never may, and that file stays a standard age key file.
 pub fn api_key_path() -> std::path::PathBuf {
     crate::crypto::default_key_path().with_file_name("anthropic.key")
+}
+
+/// Save the Anthropic API key the technician pasted into the viewer (or
+/// setup) to [`api_key_path`], creating the folder if needed.
+pub fn save_api_key(key: &str) -> Result<()> {
+    let k = key.trim();
+    if k.len() < 20 || !k.is_ascii() || k.chars().any(|c| c.is_whitespace() || c.is_control()) {
+        bail!("that doesn't look like an Anthropic API key (they start with sk-ant-)");
+    }
+    let path = api_key_path();
+    if let Some(dir) = path.parent() {
+        std::fs::create_dir_all(dir).with_context(|| format!("create {}", dir.display()))?;
+    }
+    std::fs::write(&path, format!("# Anthropic API key for Blackbox's Claude analysis.\n{k}\n")).with_context(|| format!("write {}", path.display()))
+}
+
+/// Whether the key in use comes from the environment (the viewer can't
+/// change that one) rather than the key file.
+pub fn key_from_env() -> bool {
+    ["ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN"].iter().any(|v| std::env::var(v).is_ok_and(|k| !k.trim().is_empty()))
 }
 
 /// The first line that isn't blank or a `#` comment.

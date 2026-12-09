@@ -32,7 +32,11 @@ list for the next session.
   were tested; the clicks, UAC prompt, Desktop file and Explorer selection were
   not.
 - [ ] **Technician install type on a real technician PC:** double-clicking a
-  `.zip.age` and the Blackbox Viewer file picker.
+  `.zip.age` and the Blackbox Viewer file picker; the setup's key pages (new
+  key, existing key file, API key) and the public key on its last page; the
+  viewer asking for the key file (no key yet, and a bundle made for another
+  key) and the Claude tab's API key box. Only the CLI and the `/api/apikey`
+  endpoint were tested.
 
 ## 2. Known issues and rough edges
 

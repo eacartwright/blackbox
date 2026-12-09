@@ -60,10 +60,13 @@ Builds, tests and packages `dist\Blackbox-Setup-<version>.exe` (needs
 The setup asks for administrator rights and offers two types:
 
 - **Record this PC**: the service, tray icon and tools. It asks for the
-  technician's public key (from `bbx keygen`) so every export is encrypted for
-  you, and whether to turn on the extra Windows evidence listed below.
+  technician's public key (shown at the end of the technician's own setup) so
+  every export is encrypted for you, and whether to turn on the extra Windows
+  evidence listed below.
 - **Technician tools only**: `bbx` for opening, viewing and analyzing bundles
-  on your own computer, with no recording.
+  on your own computer, with no recording. It creates your technician key (or
+  uses a key file you already have), optionally takes your Anthropic API key,
+  and shows the public key to give each client's setup on its last page.
 
 Either way `bbx` is added to the system PATH. Upgrading is running a newer
 setup over the old one; uninstalling (Settings > Apps) asks whether to keep
@@ -81,7 +84,9 @@ Blackbox-Setup-0.1.1.exe /VERYSILENT /RECIPIENT=age1...
 
 Add `/MERGETASKS="!evidence"` to leave Windows logging settings alone, or
 `/TYPE=technician /MERGETASKS="assoc"` for the tools only with double-click to
-open bundles. The double-click option is on the tasks page for either type
+open bundles (add `/TECHKEY=<key file>` to use an existing technician key
+instead of making one, and `/APIKEY=<file>` with a file holding the Anthropic
+API key). The double-click option is on the tasks page for either type
 (ticked by default for technician installs), so a PC can record and open
 bundles too.
 
@@ -123,18 +128,22 @@ because the recordings are readable only by administrators):
 
 **On the technician's PC** (setup type **Technician tools only**):
 
-1. Run `bbx keygen` once. The key is saved in `%APPDATA%\Blackbox\blackbox-tech.key`
-   (back it up: bundles can't be opened without it), and it prints the public
-   key to paste into each client's setup. Running it again shows the same public key.
+1. Setup makes your technician key, or uses the key file you point it at, and
+   saves it in `%APPDATA%\Blackbox\blackbox-tech.key` (back it up: bundles
+   can't be opened without it). Its last page shows the public key to paste
+   into each client's setup; `bbx keygen` shows it again any time.
 2. Double-click a `.zip.age` bundle, or use **Blackbox Viewer** in the Start menu
-   to pick one. The key is found automatically; `-i <key>` still works.
+   to pick one. The key is found automatically. If this PC has no key yet, or
+   the bundle was made for a different one, the viewer asks for the key file
+   once, checks it opens the bundle, and saves it (keys already there keep
+   working). `-i <key>` still works.
 
 That opens the viewer in your browser. For reading room, drag the bar under
 the chart, press **C** for a compact strip of event markers, or **S** to hide
 the suspects; **←/→** step the playhead 5 seconds (**Shift** for 1 minute). It has the timeline with playback, ranked suspects, trace drill-down and screenshots. Its **Claude analysis** tab explains what happened once it has an Anthropic API
-key: put the key (from console.anthropic.com) on one line in
-`%APPDATA%\Blackbox\anthropic.key`, next to the technician key, or set
-`ANTHROPIC_API_KEY`, which takes precedence. The same analysis from the command line:
+key: paste it in that tab (or in the technician setup) and it's saved in
+`%APPDATA%\Blackbox\anthropic.key`, next to the technician key; **Change API
+key** replaces it. `ANTHROPIC_API_KEY`, if set, takes precedence. The same analysis from the command line:
 
 ```bash
 bbx analyze bundle.zip --question "why did the screen go black?"
@@ -172,6 +181,7 @@ Other commands:
 | `bbx suspects <bundle>` | Rule-based ranked causes with evidence |
 | `bbx digest <bundle> [-o file]` | The text that `analyze` would send, to review first |
 | `bbx analyze <bundle> [-q question]` | Ask Claude (`claude-opus-5-5`) what happened; needs the API key in `%APPDATA%\Blackbox\anthropic.key` or `ANTHROPIC_API_KEY` |
+| `bbx import-key [file]` | Use a technician key file you already have: copies it into `%APPDATA%\Blackbox` (keys already there are kept); asks for the file if none is given |
 | `bbx keygen` | Create the technician key in `%APPDATA%\Blackbox` (or show its public key if it exists); the `age1...` public key goes in the client setup or `config.json` `export_recipients` |
 | `bbx decrypt <bundle.age> [-i key]` | Decrypt a bundle to a plain .zip |
 | `bbx trace status` | ETW session state and files |

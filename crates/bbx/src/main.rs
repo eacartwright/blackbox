@@ -152,6 +152,10 @@ enum Cmd {
         #[arg(short, long)]
         out: Option<std::path::PathBuf>,
     },
+    /// Use a technician key file you already have on this PC: copies it to
+    /// %APPDATA%\Blackbox (keys already there are kept). With no file, asks
+    /// for one.
+    ImportKey { file: Option<std::path::PathBuf> },
     /// Decrypt a bundle made with --recipient / export_recipients.
     Decrypt {
         file: std::path::PathBuf,
@@ -270,9 +274,69 @@ enum BlackboxCmd {
 
 /// The Windows "Open" dialog, for a bundle from a client.
 fn pick_bundle() -> Option<std::path::PathBuf> {
+    pick_file("Blackbox bundles (*.zip.age, *.zip)\0*.age;*.zip\0All files\0*.*\0\0", "Open a Blackbox bundle")
+}
+
+/// The Windows "Open" dialog, for a technician key file the technician
+/// already has (from another PC or a backup).
+fn pick_key() -> Option<std::path::PathBuf> {
+    pick_file("Technician key (*.key)\0*.key\0All files\0*.*\0\0", "Choose your Blackbox technician key")
+}
+
+/// A message box (for the viewer started by double-click, where console
+/// output would vanish). Returns true for OK / Yes.
+fn ask(text: &str, buttons: u32) -> bool {
+    use windows_sys::Win32::UI::WindowsAndMessaging::{MessageBoxW, IDOK, IDYES, MB_SETFOREGROUND};
+    let w = |s: &str| s.encode_utf16().chain(Some(0)).collect::<Vec<u16>>();
+    let r = unsafe { MessageBoxW(std::ptr::null_mut(), w(text).as_ptr(), w("Blackbox").as_ptr(), buttons | MB_SETFOREGROUND) };
+    r == IDOK || r == IDYES
+}
+
+/// Open a bundle. An encrypted one that the saved technician key can't open
+/// (or with no key saved yet) asks for the key file once, saves it to
+/// %APPDATA%\Blackbox, and from then on bundles just open.
+fn open_bundle(b: &std::path::Path, identity: Option<&std::path::Path>) -> Result<dataset::Dataset> {
+    use windows_sys::Win32::UI::WindowsAndMessaging::{MB_ICONINFORMATION, MB_ICONWARNING, MB_OKCANCEL};
+    let encrypted = b.extension().is_some_and(|e| e.eq_ignore_ascii_case("age"));
+    if !encrypted || identity.is_some() {
+        return dataset::Dataset::open_bundle(b, identity);
+    }
+    let key = crypto::default_key_path();
+    let mut text = if key.exists() {
+        match dataset::Dataset::open_bundle(b, None) {
+            Err(e) if e.downcast_ref::<crypto::WrongKey>().is_some() => {
+                "This bundle was encrypted for a different technician key than the one saved on this PC.\n\nChoose the key file it was made for (a .key file). It's added to this PC, and your current key keeps working too.".to_string()
+            }
+            other => return other,
+        }
+    } else {
+        "This bundle is encrypted. To open it, choose your technician key file (blackbox-tech.key).\n\nBlackbox saves it on this PC, so you only do this once.".to_string()
+    };
+    loop {
+        if !ask(&text, MB_OKCANCEL | MB_ICONINFORMATION) {
+            anyhow::bail!("no technician key chosen, so {} can't be opened", b.display());
+        }
+        let Some(file) = pick_key() else { anyhow::bail!("no technician key chosen, so {} can't be opened", b.display()) };
+        // Check the key opens this bundle before saving it.
+        match crypto::read_identities(&file).and_then(|_| dataset::Dataset::open_bundle(b, Some(&file))) {
+            Ok(ds) => {
+                if let Err(e) = crypto::import_key(&file, &key) {
+                    ask(&format!("The bundle opened, but the key couldn't be saved for next time:\n\n{e:#}"), MB_OKCANCEL | MB_ICONWARNING);
+                }
+                return Ok(ds);
+            }
+            Err(e) if e.downcast_ref::<crypto::WrongKey>().is_some() => {
+                text = format!("{} can't open this bundle: it was encrypted for a different technician key.\n\nChoose another key file?", file.display());
+            }
+            Err(e) => text = format!("That file didn't work:\n\n{e:#}\n\nChoose another key file?"),
+        }
+    }
+}
+
+fn pick_file(filter: &str, title: &str) -> Option<std::path::PathBuf> {
     use windows_sys::Win32::UI::Controls::Dialogs::{GetOpenFileNameW, OFN_FILEMUSTEXIST, OFN_PATHMUSTEXIST, OPENFILENAMEW};
-    let filter: Vec<u16> = "Blackbox bundles (*.zip.age, *.zip)\0*.age;*.zip\0All files\0*.*\0\0".encode_utf16().collect();
-    let title: Vec<u16> = "Open a Blackbox bundle\0".encode_utf16().collect();
+    let filter: Vec<u16> = filter.encode_utf16().collect();
+    let title: Vec<u16> = title.encode_utf16().chain(Some(0)).collect();
     let mut buf = vec![0u16; 4096];
     let mut ofn: OPENFILENAMEW = unsafe { std::mem::zeroed() };
     ofn.lStructSize = std::mem::size_of::<OPENFILENAMEW>() as u32;
@@ -288,7 +352,7 @@ fn pick_bundle() -> Option<std::path::PathBuf> {
     Some(String::from_utf16_lossy(&buf[..len]).into())
 }
 
-fn load(src: &Source) -> Result<dataset::Dataset> {
+fn load(src: &Source, ask_for_key: bool) -> Result<dataset::Dataset> {
     use bbx_core::time::{now_ft, parse_user_time, FT_PER_SEC};
     if src.local {
         let paths = bbx_core::paths::Paths::from_env();
@@ -300,7 +364,7 @@ fn load(src: &Source) -> Result<dataset::Dataset> {
     // No bundle given (the Start menu "Blackbox Viewer"): ask for one.
     let picked = if src.bundle.is_none() { pick_bundle() } else { None };
     let b = src.bundle.as_ref().or(picked.as_ref()).ok_or_else(|| anyhow::anyhow!("no bundle chosen: give a bundle path, or --local"))?;
-    let ds = dataset::Dataset::open_bundle(b, src.identity.as_deref())?;
+    let ds = if ask_for_key { open_bundle(b, src.identity.as_deref())? } else { dataset::Dataset::open_bundle(b, src.identity.as_deref())? };
     eprintln!("Loaded {} records from {}", ds.records.len(), b.display());
     Ok(ds)
 }
@@ -346,6 +410,14 @@ fn main() {
                 })
             }
         }
+        Cmd::ImportKey { file } => match file.or_else(pick_key) {
+            None => Err(anyhow::anyhow!("no key file chosen")),
+            Some(f) => crypto::import_key(&f, &crypto::default_key_path()).map(|public| {
+                println!("Saved to {}", crypto::default_key_path().display());
+                println!("Its public key, for the client setup or --recipient:");
+                println!("  {public}");
+            }),
+        },
         Cmd::Decrypt { file, identity, out } => {
             let identity = identity.unwrap_or_else(crypto::default_key_path);
             let out = out.unwrap_or_else(|| file.with_extension(""));
@@ -355,7 +427,7 @@ fn main() {
         Cmd::View { src, port, no_browser, model, idle_exit, url_file } => (|| -> Result<()> {
             let local = src.local.then(bbx_core::paths::Paths::from_env);
             let idle_exit = (idle_exit > 0).then(|| std::time::Duration::from_secs(idle_exit));
-            let ds = match load(&src) {
+            let ds = match load(&src, true) {
                 Ok(ds) => ds,
                 Err(e) => {
                     if let Some(f) = &url_file {
@@ -374,8 +446,8 @@ fn main() {
             let open_browser = !no_browser && url_file.is_none();
             viewer::serve(ds, viewer::ViewOptions { port, open_browser, model, local, idle_exit, url_file })
         })(),
-        Cmd::Suspects { src } => load(&src).map(|ds| print!("{}", suspects::to_text(&suspects::analyze(&ds)))),
-        Cmd::Digest { src, out } => load(&src).and_then(|ds| {
+        Cmd::Suspects { src } => load(&src, false).map(|ds| print!("{}", suspects::to_text(&suspects::analyze(&ds)))),
+        Cmd::Digest { src, out } => load(&src, false).and_then(|ds| {
             let d = digest::build(&ds, &suspects::analyze(&ds));
             match out {
                 Some(p) => std::fs::write(&p, &d).map(|_| println!("Wrote {} ({} KB)", p.display(), d.len() / 1024)).map_err(Into::into),
@@ -385,7 +457,7 @@ fn main() {
                 }
             }
         }),
-        Cmd::Analyze { src, question, model, out } => load(&src).and_then(|ds| {
+        Cmd::Analyze { src, question, model, out } => load(&src, false).and_then(|ds| {
             let d = digest::build(&ds, &suspects::analyze(&ds));
             eprintln!("Sending a {} KB digest to {model}...", d.len() / 1024);
             let r = ai::analyze(&model, &d, question.as_deref(), None, |t| {

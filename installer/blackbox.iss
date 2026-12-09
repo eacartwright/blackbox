@@ -5,7 +5,9 @@
 ;   Blackbox-Setup-x.y.z.exe /VERYSILENT /RECIPIENT=age1...
 ; Add /MERGETASKS="!evidence" to leave Windows logging settings alone, or
 ; /TYPE=technician /MERGETASKS="assoc" for the viewer tools only (no
-; recording) with double-click to open bundles.
+; recording) with double-click to open bundles. A technician install makes
+; the technician key (or, with /TECHKEY=<key file>, uses an existing one);
+; add /APIKEY=<file with an Anthropic API key> to set up Claude analysis too.
 
 #ifndef AppVersion
   #define AppVersion "0.0.0"
@@ -89,6 +91,11 @@ Type: files; Name: "{app}\*.old-*"
 [Code]
 var
   KeyPage: TInputQueryWizardPage;
+  // Technician installs: the technician key and the Anthropic API key, saved
+  // in the technician's %APPDATA%\Blackbox where the viewer looks for them.
+  TechPage: TInputOptionWizardPage;
+  TechFilePage: TInputFileWizardPage;
+  ApiPage: TInputQueryWizardPage;
   // An installed Blackbox service existed before this run (upgrade).
   WasRecording: Boolean;
   // The files were replaced and bbx install ran.
@@ -157,6 +164,55 @@ begin
   RegWriteExpandStringValue(HKLM, 'SYSTEM\CurrentControlSet\Control\Session Manager\Environment', 'Path', Paths);
 end;
 
+function TechKeyPath(): String;
+begin
+  Result := ExpandConstant('{userappdata}\Blackbox\blackbox-tech.key');
+end;
+
+function ApiKeyPath(): String;
+begin
+  Result := ExpandConstant('{userappdata}\Blackbox\anthropic.key');
+end;
+
+// The first line of a file that isn't blank or a # comment ('' if none).
+function GetFirstLine(Path: String): String;
+var
+  Lines: TArrayOfString;
+  I: Integer;
+begin
+  Result := '';
+  if not LoadStringsFromFile(Path, Lines) then
+    exit;
+  for I := 0 to GetArrayLength(Lines) - 1 do
+    if (Trim(Lines[I]) <> '') and (Copy(Trim(Lines[I]), 1, 1) <> '#') then
+    begin
+      Result := Trim(Lines[I]);
+      exit;
+    end;
+end;
+
+// The public key bbx writes into the key file's header ('' if none).
+function TechPublicKey(): String;
+var
+  Lines: TArrayOfString;
+  I: Integer;
+begin
+  Result := '';
+  if not LoadStringsFromFile(TechKeyPath(), Lines) then
+    exit;
+  for I := 0 to GetArrayLength(Lines) - 1 do
+    if Copy(Lines[I], 1, 14) = '# public key: ' then
+    begin
+      Result := Trim(Copy(Lines[I], 15, 200));
+      exit;
+    end;
+end;
+
+function IsTechnicianInstall(): Boolean;
+begin
+  Result := not WizardIsComponentSelected('recorder');
+end;
+
 procedure InitializeWizard;
 begin
   KeyPage := CreateInputQueryPage(wpSelectTasks,
@@ -164,14 +220,67 @@ begin
     'Who should be able to open exported evidence?',
     'Paste the technician''s public key (it starts with age1). Bundles exported from this PC ' +
     'will then always be encrypted so only that technician can open them.' + #13#10#13#10 +
-    'Create a key on the technician''s computer with:  bbx keygen' + #13#10 +
+    'The technician gets it by installing Blackbox with "Technician tools only": setup shows it at the end.' + #13#10 +
     'Leave this blank to keep the current setting, or to export without encryption.');
   KeyPage.Add('Public key:', False);
   KeyPage.Values[0] := ExpandConstant('{param:RECIPIENT|}');
+
+  TechPage := CreateInputOptionPage(KeyPage.ID,
+    'Your technician key',
+    'Bundles from clients are encrypted so only this key can open them.',
+    'Setup saves the key on this PC for your Windows account, and the viewer uses it by itself.',
+    True, False);
+  TechPage.Add('Create a new key (the first time you use Blackbox)');
+  TechPage.Add('Use a key file I already have (from another PC or a backup)');
+  TechPage.SelectedValueIndex := 0;
+
+  TechFilePage := CreateInputFilePage(TechPage.ID,
+    'Your technician key',
+    'Which key file should this PC use?',
+    'Choose your technician key file. Setup copies it; the original stays where it is.');
+  TechFilePage.Add('Key file:', 'Technician key (*.key)|*.key|All files|*.*', '.key');
+  if ExpandConstant('{param:TECHKEY|}') <> '' then
+  begin
+    TechPage.SelectedValueIndex := 1;
+    TechFilePage.Values[0] := ExpandConstant('{param:TECHKEY|}');
+  end;
+
+  ApiPage := CreateInputQueryPage(TechFilePage.ID,
+    'Claude analysis',
+    'Let the viewer ask Claude what went wrong (optional).',
+    'Paste your Anthropic API key (it starts with sk-ant-). It''s saved on this PC only. ' +
+    'You can skip this and add it later in the viewer''s Claude analysis tab.');
+  ApiPage.Add('API key:', True);
+  if ExpandConstant('{param:APIKEY|}') <> '' then
+    ApiPage.Values[0] := Trim(GetFirstLine(ExpandConstant('{param:APIKEY|}')));
 end;
 
 var
   AssocDefaulted: Boolean;
+  PublicKeyEdit: TNewEdit;
+
+// Technician install: show the public key on the last page, selectable, for
+// the Technician key page of each client's setup.
+procedure ShowPublicKey();
+var
+  Key: String;
+begin
+  Key := TechPublicKey();
+  if Key = '' then
+    exit;
+  WizardForm.FinishedLabel.Caption := WizardForm.FinishedLabel.Caption + #13#10#13#10 +
+    'Your technician public key is below. Paste it into the Technician key page when you install ' +
+    'Blackbox on a client''s PC; then only you can open the bundles that PC sends.';
+  WizardForm.AdjustLabelHeight(WizardForm.FinishedLabel);
+  PublicKeyEdit := TNewEdit.Create(WizardForm);
+  PublicKeyEdit.Parent := WizardForm.FinishedPage;
+  PublicKeyEdit.Left := WizardForm.FinishedLabel.Left;
+  PublicKeyEdit.Width := WizardForm.FinishedLabel.Width;
+  PublicKeyEdit.Top := WizardForm.FinishedLabel.Top + WizardForm.FinishedLabel.Height + ScaleY(12);
+  PublicKeyEdit.ReadOnly := True;
+  PublicKeyEdit.Text := Key;
+  PublicKeyEdit.SelectAll();
+end;
 
 procedure CurPageChanged(CurPageID: Integer);
 begin
@@ -183,11 +292,30 @@ begin
     if not WizardIsComponentSelected('recorder') then
       WizardSelectTasks('assoc');
   end;
+  if (CurPageID = wpFinished) and IsTechnicianInstall() and (PublicKeyEdit = nil) then
+    ShowPublicKey();
 end;
 
 function ShouldSkipPage(PageID: Integer): Boolean;
 begin
-  Result := (PageID = KeyPage.ID) and not WizardIsComponentSelected('recorder');
+  Result := False;
+  if PageID = KeyPage.ID then
+    Result := IsTechnicianInstall()
+  // Technician pages: only for a technician install, and only for what this
+  // PC doesn't have yet (a key already here is kept; the viewer adds more).
+  else if PageID = TechPage.ID then
+    Result := not IsTechnicianInstall() or FileExists(TechKeyPath())
+  else if PageID = TechFilePage.ID then
+    Result := not IsTechnicianInstall() or FileExists(TechKeyPath()) or (TechPage.SelectedValueIndex <> 1)
+  else if PageID = ApiPage.ID then
+    Result := not IsTechnicianInstall() or FileExists(ApiKeyPath());
+end;
+
+function LooksLikeKeyFile(Path: String): Boolean;
+var
+  Text: AnsiString;
+begin
+  Result := FileExists(Path) and LoadStringFromFile(Path, Text) and (Pos('AGE-SECRET-KEY-', Text) > 0);
 end;
 
 function ValidKey(Key: String): Boolean;
@@ -206,6 +334,52 @@ begin
       MsgBox('That doesn''t look like a technician public key. It should be 62 characters and start with age1.', mbError, MB_OK);
       Result := False;
     end;
+  end
+  else if CurPageID = TechFilePage.ID then
+  begin
+    if not LooksLikeKeyFile(Trim(TechFilePage.Values[0])) then
+    begin
+      MsgBox('That isn''t a technician key file. Choose the .key file Blackbox made (it contains a line starting with AGE-SECRET-KEY-).', mbError, MB_OK);
+      Result := False;
+    end;
+  end
+  else if CurPageID = ApiPage.ID then
+  begin
+    ApiPage.Values[0] := Trim(ApiPage.Values[0]);
+    if (ApiPage.Values[0] <> '') and (Copy(ApiPage.Values[0], 1, 3) <> 'sk-') then
+    begin
+      MsgBox('That doesn''t look like an Anthropic API key (they start with sk-ant-). Fix it, or clear the box to skip.', mbError, MB_OK);
+      Result := False;
+    end;
+  end;
+end;
+
+// Technician install: make or import the technician key and save the API key
+// in %APPDATA%\Blackbox, where the viewer looks. (If setup was elevated as a
+// different administrator they land in that account; the viewer then asks
+// for them the first time, which still works.)
+procedure SetUpTechnician();
+var
+  Bbx, Args, Key: String;
+  Rc: Integer;
+begin
+  Bbx := ExpandConstant('{app}\bbx.exe');
+  if not FileExists(TechKeyPath()) then
+  begin
+    if (TechPage.SelectedValueIndex = 1) and (Trim(TechFilePage.Values[0]) <> '') then
+      Args := 'import-key "' + Trim(TechFilePage.Values[0]) + '"'
+    else
+      Args := 'keygen';
+    WizardForm.StatusLabel.Caption := 'Setting up your technician key...';
+    if not Exec(Bbx, Args, '', SW_HIDE, ewWaitUntilTerminated, Rc) or (Rc <> 0) then
+      SuppressibleMsgBox('Your technician key couldn''t be set up (code ' + IntToStr(Rc) + '). ' +
+        'The viewer will ask for it the first time you open an encrypted bundle.', mbError, MB_OK, IDOK);
+  end;
+  Key := Trim(ApiPage.Values[0]);
+  if (Key <> '') and not FileExists(ApiKeyPath()) then
+  begin
+    ForceDirectories(ExtractFileDir(ApiKeyPath()));
+    SaveStringToFile(ApiKeyPath(), '# Anthropic API key for Blackbox''s Claude analysis.' + #13#10 + Key + #13#10, False);
   end;
 end;
 
@@ -265,8 +439,11 @@ begin
     exit;
   InstallFinished := True;
   RemoveSetAside();
-  if not WizardIsComponentSelected('recorder') then
+  if IsTechnicianInstall() then
+  begin
+    SetUpTechnician();
     exit;
+  end;
   Args := 'install';
   if not WizardIsTaskSelected('evidence') then
     Args := Args + ' --no-system-changes';

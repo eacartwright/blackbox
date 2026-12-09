@@ -474,19 +474,40 @@ function md(src) {
   return out;
 }
 
-let aiPoll = null;
+let aiPoll = null, aiChangeKey = false;
+// No Anthropic API key yet (or "Change API key"): paste it here once and
+// bbx saves it in %APPDATA%\Blackbox\anthropic.key for every later run.
+function renderApiKey(p) {
+  const change = INFO.ai_available;
+  p.innerHTML = `<div class="md"><h3>${change ? "Change your Anthropic API key" : "Connect Claude"}</h3>
+      <p>Paste your Anthropic API key (it starts with <code>sk-ant-</code>). It's saved on this PC only, so you do this once. Create one at <a href="https://console.anthropic.com/settings/keys" target="_blank" rel="noopener">console.anthropic.com</a>.</p></div>
+    <div class="toolbar">
+      <input id="akin" type="password" autocomplete="off" spellcheck="false" placeholder="sk-ant-..." style="flex:1;min-width:260px">
+      <button class="primary" id="aksave">Save</button>
+      ${change ? `<button id="akcancel">Cancel</button>` : ""}</div>
+    <div class="note" id="akmsg"></div>
+    <div class="note">Without a key you can still <a href="/api/digest?k=${encodeURIComponent(K)}" download="blackbox-digest.md">download the digest</a> that would be sent and read it yourself.</div>`;
+  const save = async () => {
+    const r = await api("/api/apikey", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ key: $("akin").value }) });
+    if (!r.ok) { $("akmsg").innerHTML = `<span class="sev2">${esc(r.error)}</span>`; return; }
+    INFO.ai_available = true; aiChangeKey = false; renderAi(p);
+  };
+  $("aksave").onclick = save;
+  $("akin").onkeydown = e => { if (e.key === "Enter") save(); };
+  if ($("akcancel")) $("akcancel").onclick = () => { aiChangeKey = false; renderAi(p); };
+  $("akin").focus();
+}
+
 async function renderAi(p) {
-  if (!INFO.ai_available) {
-    p.innerHTML = `<div class="md"><h3>Claude analysis is not configured</h3><p>Set <code>ANTHROPIC_API_KEY</code> in the environment of the technician's machine and restart <code>bbx view</code>. You can still download the digest that would be sent and read it yourself.</p><p><a href="/api/digest?k=${encodeURIComponent(K)}" download="blackbox-digest.md">Download digest</a></p></div>`;
-    return;
-  }
+  if (!INFO.ai_available || aiChangeKey) { renderApiKey(p); return; }
   const job = await api("/api/ai");
   const running = job.status === "running";
   p.innerHTML = `<div class="toolbar">
       <button class="primary" id="ago" ${running ? "disabled" : ""}>${job.status === "done" ? "Analyze again" : "Analyze with Claude"}</button>
       <input id="aq" type="text" placeholder="Optional question, e.g. why did the screen go black at 16:30?" style="flex:1;min-width:260px">
       ${job.status === "done" ? `<button id="afu">Ask follow-up</button>` : ""}
-      <a href="/api/digest?k=${encodeURIComponent(K)}" download="blackbox-digest.md">Download digest</a></div>
+      <a href="/api/digest?k=${encodeURIComponent(K)}" download="blackbox-digest.md">Download digest</a>
+      ${INFO.ai_key_from_env ? "" : `<a href="#" id="akey">Change API key</a>`}</div>
     <div class="note">Sends the digest of this recording (machine name, process names, redacted command lines, file paths, event text) to Anthropic's API using model <code>${esc(INFO.model)}</code>. Nothing is sent until you click.</div>
     <div class="note">${running ? "Analyzing… (this can take a minute or two)" : job.status === "error" ? `<span class="sev2">${esc(job.error)}</span>` : job.result ? `Model ${esc(job.result.model)} · ${num(job.result.input_tokens + job.result.cache_read_tokens + job.result.cache_write_tokens)} input tokens (${num(job.result.cache_read_tokens)} cached) · ${num(job.result.output_tokens)} output tokens${job.result.fallback ? " · answered by the fallback model" : ""}` : ""}</div>
     ${job.question ? `<div class="note">Question: ${esc(job.question)}</div>` : ""}
@@ -494,6 +515,7 @@ async function renderAi(p) {
   const start = async followup => { await api("/api/ai", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ question: $("aq").value, followup }) }); renderAi(p); };
   $("ago").onclick = () => start(false);
   if ($("afu")) $("afu").onclick = () => start(true);
+  if ($("akey")) $("akey").onclick = e => { e.preventDefault(); aiChangeKey = true; renderAi(p); };
   clearTimeout(aiPoll);
   if (running) aiPoll = setTimeout(() => { if (tab === "ai") renderAi(p); }, 900);
 }

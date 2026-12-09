@@ -1,6 +1,7 @@
+/dist
+/keys
 /target
+/testdata-out
 *.etl
 *.bbj
 *.bbjz
-/testdata-out
-/dist
