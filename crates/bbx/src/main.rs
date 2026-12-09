@@ -395,20 +395,16 @@ fn main() {
         }
         Cmd::Keygen { out } => {
             let out = out.unwrap_or_else(crypto::default_key_path);
-            if out.exists() {
-                // Already set up: show the public key again instead of failing.
-                crypto::public_key_of(&out).map(|public| {
-                    println!("You already have a technician key: {}", out.display());
-                    println!("Its public key, for the client setup or --recipient:");
-                    println!("  {public}");
-                })
-            } else {
-                crypto::keygen(&out).map(|public| {
+            // Already set up: show the public key again instead of failing.
+            crypto::ensure_key(&out).map(|(public, created)| {
+                if created {
                     println!("Wrote {} (keep it private, and back it up: bundles can't be opened without it).", out.display());
-                    println!("Public key, for the client setup or --recipient:");
-                    println!("  {public}");
-                })
-            }
+                } else {
+                    println!("You already have a technician key: {}", out.display());
+                }
+                println!("Its public key, for the client setup or --recipient:");
+                println!("  {public}");
+            })
         }
         Cmd::ImportKey { file } => match file.or_else(pick_key) {
             None => Err(anyhow::anyhow!("no key file chosen")),

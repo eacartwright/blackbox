@@ -132,7 +132,7 @@ const num = (v, d = 0) => v == null || Number.isNaN(v) ? "–" : Number(v).toLoc
 
 let INFO = null, SERIES = null, EVENTS = [], SUSPECTS = [];
 let view = { from: 0, to: 1 }, playhead = 0, playing = null, tab = "moment";
-const LANES = [["incident", "Incidents"], ["event", "Event logs"], ["user", "User session"], ["process", "Processes"], ["device", "Devices"], ["system", "Blackbox"]];
+const LANES = [["incident", "Incidents"], ["event", "Event logs"], ["user", "User session"], ["process", "Processes"], ["device", "Devices"], ["system", "System"]];
 const PANELS = [
   { key: "cpu", label: "CPU %", src: "hb", max: 100, color: "--c1" },
   { key: "commit", label: "Commit %", src: "hb", max: 100, color: "--c2" },
@@ -146,6 +146,10 @@ const PANEL_FULL = 46, PANEL_MIN = 16, LANE_H = 16, AXIS_H = 18, LEFT = 128, STR
 // The chart's height is the reader's choice (the bar under it), and it can
 // shrink to a strip of event markers so the details get the room.
 let panelH = PANEL_FULL, compact = false, chartH = null;
+// The chart row under the mouse (a panel or lane key), shaded so it is easy
+// to see which line belongs to which label.
+let hoverRow = null;
+const shade = (y, h) => { ctx.fillStyle = css("--accent"); ctx.globalAlpha = .09; ctx.fillRect(0, y, W() - 8, h); ctx.globalAlpha = 1; };
 const fixedH = () => LANES.length * LANE_H + AXIS_H + 6;
 const fullH = () => PANELS.length * PANEL_FULL + fixedH();
 const minH = () => PANELS.length * PANEL_MIN + fixedH();
@@ -267,11 +271,13 @@ function draw() {
   } else {
     for (const p of PANELS) {
       ctx.fillStyle = css("--soft"); ctx.fillRect(LEFT, y, w - LEFT - 8, panelH - 2);
+      if (hoverRow === p.key) shade(y, panelH - 2);
       ctx.fillStyle = css("--ink"); ctx.textAlign = "left"; ctx.fillText(p.label, 8, y + Math.min(26, panelH / 2 + 4));
       drawSeries(p, y);
       p.y = y; y += panelH;
     }
     for (const [lane, label] of LANES) {
+      if (hoverRow === lane) shade(y, LANE_H);
       ctx.fillStyle = css("--ink"); ctx.textAlign = "left"; ctx.fillText(label, 8, y + 12);
       ctx.strokeStyle = css("--line"); ctx.beginPath(); ctx.moveTo(LEFT, y + LANE_H - .5); ctx.lineTo(w - 8, y + LANE_H - .5); ctx.stroke();
       for (const e of EVENTS) if (e.lane === lane && e.t >= view.from && e.t <= view.to) drawMarker(e, y, LANE_H);
@@ -292,6 +298,15 @@ function draw() {
   if (drag && Math.abs(drag.x1 - drag.x0) > 3) { ctx.fillStyle = css("--accent"); ctx.globalAlpha = .12; ctx.fillRect(Math.min(drag.x0, drag.x1), 0, Math.abs(drag.x1 - drag.x0), y); ctx.globalAlpha = 1; }
   $("clock").textContent = playhead ? fmtD(playhead) : "";
 }
+
+function rowAt(y) {
+  if (compact) return null;
+  const i = Math.floor((y - 2) / panelH);
+  if (y >= 2 && i < PANELS.length) return PANELS[i].key;
+  const j = Math.floor((y - 2 - PANELS.length * panelH) / LANE_H);
+  return j >= 0 && j < LANES.length ? LANES[j][0] : null;
+}
+function setHover(row) { if (row !== hoverRow) { hoverRow = row; draw(); } }
 
 function valueAt(src, key, t) { const s = SERIES[src]; if (!s || !s.t.length) return null; const i = Math.min(s.t.length - 1, bisect(s.t, t)); return s[key][i]; }
 function markerAt(x, y) {
@@ -318,6 +333,7 @@ cv.addEventListener("mousedown", e => { drag = { x0: e.offsetX, x1: e.offsetX };
 cv.addEventListener("mousemove", e => {
   const tip = $("tip");
   if (drag) { drag.x1 = e.offsetX; draw(); tip.style.display = "none"; return; }
+  setHover(rowAt(e.offsetY));
   if (e.offsetX < LEFT) { tip.style.display = "none"; return; }
   const t = tOf(e.offsetX), m = markerAt(e.offsetX, e.offsetY);
   let text;
@@ -326,7 +342,7 @@ cv.addEventListener("mousemove", e => {
   tip.textContent = text; tip.style.display = "block";
   tip.style.left = Math.min(e.offsetX + 14, W() - 470) + "px"; tip.style.top = (e.offsetY + 14) + "px";
 });
-cv.addEventListener("mouseleave", () => { $("tip").style.display = "none"; });
+cv.addEventListener("mouseleave", () => { $("tip").style.display = "none"; setHover(null); });
 window.addEventListener("mouseup", e => {
   if (!drag) return;
   const d = drag; drag = null;

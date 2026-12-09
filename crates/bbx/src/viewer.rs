@@ -533,7 +533,9 @@ fn events(ds: &Dataset, names: &HashMap<u32, String>) -> Value {
             RecordType::CollectorStatus => {
                 if let Some(c) = r.parse::<rec::CollectorStatus>() {
                     if c.level != "info" {
-                        out.push(ev(r.ft, "system", 1, format!("Blackbox {}", c.collector), c.message));
+                        // Blackbox's own collectors; "blackbox" is the detailed trace.
+                        let what = if c.collector == "blackbox" { "detailed trace" } else { c.collector.as_str() };
+                        out.push(ev(r.ft, "system", 1, format!("Recording problem: {what}"), c.message));
                     }
                 }
             }
